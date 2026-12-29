@@ -46,7 +46,7 @@ src/
     share-button.tsx   share dialog
   lib/
     supabase/          server, browser and proxy Supabase clients
-    utils/             metadata, priority, slack, slug, time, ui, fade-collapse
+    utils/             metadata, page-tags, priority, slack, slug, time, ui, fade-collapse
   types/database.ts    Collection, Bookmark, SharedView
   proxy.ts             session refresh and sign-in redirect on every request
 supabase/              schema.sql, migrations/, drop_all.sql
