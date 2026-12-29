@@ -1,4 +1,5 @@
-import * as cheerio from "cheerio";
+import { DomUtils, parseDocument } from "htmlparser2";
+import { readPage, readPageTags } from "@/lib/utils/page-tags";
 import { resolveImageUrl } from "@/lib/utils/ui";
 
 export interface OGMetadata {
@@ -201,30 +202,14 @@ async function fetchGenericOGMetadata(url: string): Promise<OGMetadata> {
     return { title: null, description: null, image_url: null, site_name: null };
   }
 
-  const html = await response.text();
-  const $ = cheerio.load(html);
-
-  const ogTitle =
-    $('meta[property="og:title"]').attr("content") ||
-    $("title").text() ||
-    null;
-
-  const ogDescription =
-    $('meta[property="og:description"]').attr("content") ||
-    $('meta[name="description"]').attr("content") ||
-    null;
-
-  // response.url is the final URL after redirects, which relative paths resolve against
-  const ogImage = resolveImageUrl($('meta[property="og:image"]').attr("content"), response.url || url);
-
-  const ogSiteName =
-    $('meta[property="og:site_name"]').attr("content") || null;
+  const tags = readPageTags(await readPage(response));
 
   return {
-    title: ogTitle?.trim() || null,
-    description: ogDescription?.trim() || null,
-    image_url: ogImage,
-    site_name: ogSiteName?.trim() || null,
+    title: tags["og:title"] || tags.title || null,
+    description: tags["og:description"] || tags.description || null,
+    // response.url is the final URL after redirects, which relative paths resolve against
+    image_url: resolveImageUrl(tags["og:image"], response.url || url),
+    site_name: tags["og:site_name"] || null,
   };
 }
 
@@ -244,9 +229,8 @@ async function fetchTwitterImage(url: string): Promise<string | null> {
       headers: { "User-Agent": "tldrqBot/1.0" },
     });
     if (!response.ok) return null;
-    const html = await response.text();
-    const $ = cheerio.load(html);
-    return resolveImageUrl($('meta[property="og:image"]').attr("content"), response.url || url);
+    const tags = readPageTags(await readPage(response));
+    return resolveImageUrl(tags["og:image"], response.url || url);
   } catch {
     return null;
   }
@@ -264,10 +248,9 @@ async function fetchTwitterMetadata(url: string): Promise<OGMetadata> {
   if (!oembedResponse.ok) return { title: null, description: null, image_url: imageUrl, site_name: "X" };
 
   const data = await oembedResponse.json();
-  // Strip HTML tags from the tweet text
-  const tweetText = data.html
-    ? cheerio.load(data.html)("blockquote").first().text().trim()
-    : null;
+  // Strip HTML tags from the tweet text. This is X's own markup, so parsing it into a tree is safe
+  const [blockquote] = DomUtils.getElementsByTagName("blockquote", parseDocument(data.html || ""), true, 1);
+  const tweetText = blockquote ? DomUtils.textContent(blockquote).trim() : null;
   return {
     title: data.author_name ? `@${data.author_name}` : null,
     description: tweetText || null,

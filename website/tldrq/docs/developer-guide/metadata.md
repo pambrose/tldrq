@@ -5,7 +5,8 @@ icon: lucide/scan-search
 # Metadata Fetching
 
 When a bookmark is saved, tldrq fetches its title, description, thumbnail and, for repositories, stats.
-Everything lives in `src/lib/utils/metadata.ts`, with image URL handling in `src/lib/utils/ui.ts`.
+The fetchers live in `src/lib/utils/metadata.ts`, with page reading in `src/lib/utils/page-tags.ts` and image URL
+handling in `src/lib/utils/ui.ts`.
 
 ## Where it runs
 
@@ -93,7 +94,7 @@ fewer, a non-OK response, or an error, they fall back to generic scraping. GitLa
 ## Generic scraping
 
 `fetchGenericOGMetadata(url)` fetches the page with `User-Agent: tldrqBot/1.0`. A non-OK response gives all nulls.
-Otherwise Cheerio parses the HTML:
+Otherwise `readPage` downloads the HTML and `readPageTags` picks out the tags:
 
 | Field | Taken from |
 |---|---|
@@ -102,14 +103,19 @@ Otherwise Cheerio parses the HTML:
 | `image_url` | `og:image`, through [`resolveImageUrl`](#images) |
 | `site_name` | `og:site_name` |
 
-Values are trimmed, and empty strings become null.
+The first non-empty value of each tag wins. Values are trimmed, and empty strings become null.
+
+Pages are untrusted, so both steps are bounded. `readPage` stops downloading after 5 MB or 5 seconds and uses what has
+arrived, so tags past that point aren't found. `readPageTags` scans the tags in one pass with the tokenizer from
+[htmlparser2](https://github.com/fb55/htmlparser2) and never builds a document tree, because the cost of a tree can
+grow much faster than the page does. Keep it that way when changing it: don't load a scraped page into a DOM.
 
 ## Timeouts and failures
 
 `fetchWithTimeout` aborts a request whose response hasn't started arriving within 5000 ms (5 seconds). The timer is
-cleared as soon as `fetch` resolves with the headers, so reading the body has no limit. The limit is per request: a
-GitHub lookup that fails and falls back to scraping can wait about 10 seconds, while X and Reddit make their two
-requests in parallel.
+cleared as soon as `fetch` resolves with the headers, so it doesn't cover the body. A scraped page then gets up to
+5 more seconds in `readPage`; reading an API or oEmbed response has no limit. These are per request: a GitHub lookup
+that fails and falls back to scraping can wait about 15 seconds, while X and Reddit make their two requests in parallel.
 
 `tldrqBot/1.0` is sent for generic scraping, X's page fetch and the GitHub and GitLab APIs; oEmbed requests use
 the default user agent.

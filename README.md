@@ -44,7 +44,7 @@ make docs-serve
 - **Framework**: [Next.js 16](https://nextjs.org) (App Router, Turbopack)
 - **Database & Auth**: [Supabase](https://supabase.com) (PostgreSQL, Row Level Security, OAuth)
 - **Styling**: [Tailwind CSS v4](https://tailwindcss.com)
-- **Metadata**: [Cheerio](https://cheerio.js.org) for OG tag parsing
+- **Metadata**: [htmlparser2](https://github.com/fb55/htmlparser2) for OG tag parsing
 - **Desktop**: [Electron](https://www.electronjs.org) (macOS app)
 - **Deployment**: [Vercel](https://vercel.com)
 

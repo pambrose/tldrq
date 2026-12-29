@@ -49,7 +49,7 @@ URL metadata is fetched server-side during bookmark creation with a 5-second tim
 - **Twitter/X**: oEmbed for tweet text + parallel OG image fetch from page
 - **GitHub**: REST API (`/repos/{owner}/{repo}`) for stars, forks, language, description, avatar
 - **GitLab**: REST API (`/projects/{path}`) for stars, forks, topics, description, avatar
-- **Other URLs**: Cheerio parses OG tags from HTML, falls back to `<title>` and meta description
+- **Other URLs**: `page-tags.ts` scans the HTML for OG tags, falls back to `<title>` and meta description
 - Returns nulls gracefully on failure — never blocks bookmark creation
 - Non-repo GitHub/GitLab pages (profiles, orgs) fall back to generic OG scraping
 

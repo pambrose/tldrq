@@ -14,7 +14,7 @@ user's data their own. A separate Electron wrapper turns the deployed site into 
 - **[Tailwind CSS](https://tailwindcss.com) 4**, through `@tailwindcss/postcss`, with a class-based dark variant.
 - **[Supabase](https://supabase.com)**: Postgres, Auth (GitHub and Google OAuth) and Row Level Security, used
   through `@supabase/ssr` and `@supabase/supabase-js`.
-- **[Cheerio](https://cheerio.js.org)** to parse HTML when fetching bookmark metadata.
+- **[htmlparser2](https://github.com/fb55/htmlparser2)** to parse HTML when fetching bookmark metadata.
 - **ESLint 9** with `eslint-config-next`.
 - **[Vercel](https://vercel.com)** hosts the app; Supabase hosts the database and auth.
 - **[Electron](https://www.electronjs.org)** for the desktop app, in `electron/` with its own `package.json`
@@ -46,7 +46,7 @@ src/
     share-button.tsx   share dialog
   lib/
     supabase/          server, browser and proxy Supabase clients
-    utils/             metadata, priority, slack, slug, time, ui, fade-collapse
+    utils/             metadata, page-tags, priority, slack, slug, time, ui, fade-collapse
   types/database.ts    Collection, Bookmark, SharedView
   proxy.ts             session refresh and sign-in redirect on every request
 supabase/              schema.sql, migrations/, drop_all.sql
