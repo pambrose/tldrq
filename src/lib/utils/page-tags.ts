@@ -6,6 +6,9 @@ import { Tokenizer } from "htmlparser2";
  */
 const MAX_PAGE_BYTES = 5 * 1024 * 1024;
 
+/** How long to spend reading a page, once it has started arriving */
+const MAX_PAGE_MS = 5000;
+
 /** `<meta>` tags to collect, by their `property` or `name` */
 const META_KEYS = [
   "og:title",
@@ -19,17 +22,28 @@ type MetaKey = (typeof META_KEYS)[number];
 
 export type PageTags = Partial<Record<MetaKey | "title", string>>;
 
-/** Read a response body as text, stopping the download once it passes MAX_PAGE_BYTES */
+/** Read a response body as text, stopping the download at MAX_PAGE_BYTES or MAX_PAGE_MS */
 export async function readPage(response: Response): Promise<string> {
   if (!response.body) return "";
+
+  const reader = response.body.getReader();
+  const stop = () => reader.cancel().catch(() => {});
+  // Canceling makes a waiting read() report done, so a slow page still gives what has arrived
+  const timeout = setTimeout(stop, MAX_PAGE_MS);
 
   const decoder = new TextDecoder();
   let html = "";
   let bytes = 0;
-  for await (const chunk of response.body) {
-    html += decoder.decode(chunk, { stream: true });
-    bytes += chunk.length;
-    if (bytes >= MAX_PAGE_BYTES) break;
+  try {
+    while (bytes < MAX_PAGE_BYTES) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      html += decoder.decode(value, { stream: true });
+      bytes += value.length;
+    }
+  } finally {
+    clearTimeout(timeout);
+    stop();
   }
   return html + decoder.decode();
 }
