@@ -1,4 +1,4 @@
-import * as cheerio from "cheerio";
+import { DomUtils, parseDocument } from "htmlparser2";
 import { readPage, readPageTags } from "@/lib/utils/page-tags";
 import { resolveImageUrl } from "@/lib/utils/ui";
 
@@ -248,10 +248,9 @@ async function fetchTwitterMetadata(url: string): Promise<OGMetadata> {
   if (!oembedResponse.ok) return { title: null, description: null, image_url: imageUrl, site_name: "X" };
 
   const data = await oembedResponse.json();
-  // Strip HTML tags from the tweet text
-  const tweetText = data.html
-    ? cheerio.load(data.html)("blockquote").first().text().trim()
-    : null;
+  // Strip HTML tags from the tweet text. This is X's own markup, so parsing it into a tree is safe
+  const [blockquote] = DomUtils.getElementsByTagName("blockquote", parseDocument(data.html || ""), true, 1);
+  const tweetText = blockquote ? DomUtils.textContent(blockquote).trim() : null;
   return {
     title: data.author_name ? `@${data.author_name}` : null,
     description: tweetText || null,
