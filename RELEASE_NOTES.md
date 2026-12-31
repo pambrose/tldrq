@@ -11,6 +11,38 @@ Versions 0.1.2 and 0.1.4 were never released.
 
 ---
 
+## v0.2.14 — 2026-12-30
+
+Security release: a crafted page could crash the server when a signed-in user bookmarked it. Pages are now read without building a document tree, and with limits on size and time. If you run your own copy of tldrq, please update.
+
+### Security
+
+- **Bookmarking a crafted page** could use up the server's memory or CPU, because the whole page was loaded into a document tree. Pages are now scanned in one pass, without a tree.
+- **Limits on reading a page.** The server reads at most 5 MB, for up to 5 seconds, and uses whatever has arrived. Neither was limited before.
+- **Cheerio is gone**, replaced by `htmlparser2` 12.0.0. That also removes `css-what`, `parse5` and `domutils` 3, closing ten Dependabot alerts.
+- **Next.js** 16.4.5 and 16.5.2 fix 15 advisories, five of them high severity.
+- **Electron 45.8.2** updates Chromium to 156.0.8078.159.
+- **Development tools:** `cross-spawn` 7.0.6 → 7.1.2 (critical) and `js-yaml` 4.3.2 → 4.3.3 (high) in both the web app and `electron/`; `zod` 4.4.3 → 4.6.7 (high), `semver`, `minimatch` and `typescript-eslint` 8.65.0 → 8.77.0 in the web app.
+- The web app has no open Dependabot alerts. In `electron/`, 31 remain for **tar** and **minimatch**: `electron-builder` 26.18.0 doesn't allow the fixed versions. Both are only in packaging tools, not in the desktop app itself.
+
+### Bookmark details
+
+- A title no longer includes the titles of the page's inline SVG icons.
+- When a page repeats a tag, the first one that isn't empty is used. Tags inside `<noscript>` count too.
+
+### Dependencies
+
+- **Next.js** / **eslint-config-next** 16.4.3 → 16.5.3
+- **@supabase/supabase-js** 2.118.0 → 2.121.0
+- **Tailwind CSS** / **@tailwindcss/postcss** 4.3.3 → 4.3.5
+- **@types/node** 26.6.6 → 26.6.12, **@types/react** 19.3.0 → 19.3.4
+- Desktop wrapper: **Electron** 45.1.0 → 45.8.2
+- **astral-sh/setup-uv** 10.3.3 → 10.4.2 and **actions/upload-pages-artifact** 5.0.0 → 5.0.1 in the documentation workflow
+
+**Full Changelog**: https://github.com/pambrose/tldrq/compare/0.2.13...0.2.14
+
+---
+
 ## v0.2.13 — 2026-11-08
 
 tldrq now handles Supabase outages cleanly: pages that could hang for a minute fail straight away with a clear message, and an outage no longer looks like being signed out. The dashboard also loads faster, and this release includes security and dependency updates.

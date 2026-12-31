@@ -82,6 +82,9 @@ tldrq gives each site it asks up to 5 seconds to start responding. If it can't g
 refuses automated requests, or it sits behind a sign-in), the bookmark is still saved. Its card shows the URL in
 place of a title, with no description or thumbnail.
 
+When tldrq reads the page itself, it stops after 5 MB or 5 more seconds and uses what it has. On a very large or slow
+page, some details can be missing.
+
 ## Updating a bookmark's details
 
 Details are fetched once, when you save. The refresh button reloads your list but doesn't fetch anything from the
