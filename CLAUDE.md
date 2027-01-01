@@ -17,6 +17,7 @@ make test        # Run the tests on that database's server
 make check       # What the CI workflow runs: lint, missing migrations, tests, build
 make db-start    # Also db-stop (keeps the data), db-shell (psql), db-reset (erases it, asks first)
 make electron-build  # Build the macOS app into electron/dist
+make release     # Put develop live (asks first); make release-check only checks that it's ready
 make docs-serve  # Serve the docs site (website/tldrq/) at http://localhost:8000; needs uv
 make docs-build  # Nav check + strict Zensical build, as the Documentation workflow runs it
 ```
@@ -24,6 +25,12 @@ make docs-build  # Nav check + strict Zensical build, as the Documentation workf
 Tests are in `tests/` and use Node's built-in runner through `tsx`.
 
 The docs site at https://docs.tldrq.com is built from `website/tldrq/` and deployed to GitHub Pages by `.github/workflows/docs.yml` on pushes to `master`. Pages include `src/lib/db/schema.ts`, `.railway/railway.ts`, both `package.json` files, the workflows and the Dependabot config via `pymdownx.snippets`; when a page starts including another file, add it to both path lists in `docs.yml`.
+
+## Branches
+
+Pull requests go to `develop`, never `master`: branch from `origin/develop` and open them with `gh pr create --base develop`, since GitHub offers `master`, the default branch. `master` is what Railway has live on tldrq.com and what the docs site is built from. Only a release moves it, by fast-forwarding it to `develop` (`make release`), so never squash, merge or rebase `develop` into it. The `Check base branch` job fails a pull request into `master` from any branch but a `hotfix/` one.
+
+A hotfix goes live as soon as it merges. Then merge `master` into `develop` with a merge commit, never a squash, or the next release can't fast-forward. Dependabot's security updates always open against `master`: retarget each with `gh pr edit <number> --base develop`. `ci-releases.md` in the developer guide has the release and hotfix steps.
 
 ## Architecture
 

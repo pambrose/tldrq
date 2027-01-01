@@ -23,6 +23,7 @@ Moves the app and its data to Railway. Everyone has to sign in again once.
 - Better Auth handles GitHub and Google sign-in. Sessions last 90 days from the last visit
 - Updating a bookmark or collection that doesn't exist returns 404 instead of 500
 - Search treats `%` and `_` as ordinary characters
+- Pull requests go to a new `develop` branch. `make release` moves `master` to it, which puts it live
 
 ### Added
 

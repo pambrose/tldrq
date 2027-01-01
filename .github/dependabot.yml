@@ -2,10 +2,14 @@
 # repository settings. Each update waits 7 days after its release, so a compromised or
 # broken version has time to be caught and pulled before a PR proposes it; security
 # updates skip the cooldown. PRs against the root package run the CI lint and build.
+# Version updates go to develop, like every other PR. Security updates ignore target-branch
+# and open against master, where "Check base branch" fails until they're retargeted with
+# `gh pr edit <number> --base develop`.
 version: 2
 
 updates:
   - package-ecosystem: npm
+    target-branch: develop
     directory: /
     schedule:
       interval: weekly
@@ -42,6 +46,7 @@ updates:
   # The Electron desktop wrapper has its own lockfile and isn't built by CI, so check
   # these PRs by hand with `npm start` in electron/.
   - package-ecosystem: npm
+    target-branch: develop
     directory: /electron
     schedule:
       interval: weekly
@@ -52,6 +57,7 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: github-actions
+    target-branch: develop
     directory: /
     schedule:
       interval: weekly

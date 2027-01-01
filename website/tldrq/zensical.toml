@@ -19,7 +19,7 @@ site_url = "https://docs.tldrq.com/"
 repo_url = "https://github.com/pambrose/tldrq"
 repo_name = "pambrose/tldrq"
 # The pages live below the repository root, so the edit/view links need the full path.
-edit_uri = "edit/master/website/tldrq/docs/"
+edit_uri = "edit/develop/website/tldrq/docs/"
 
 copyright = """
 Copyright &copy; 2026 Paul Ambrose

@@ -50,7 +50,8 @@ Then, in Railway's dashboard:
    (or flattened `CNAME`) record for `tldrq.com`, and the `TXT` record that proves you own it. Without the `TXT`
    record the site returns 404.
 
-From then on, Railway deploys each commit to `master`. Each deployment:
+From then on, Railway deploys each commit to `master`, which moves with each
+[release](ci-releases.md#releases). Each deployment:
 
 1. builds the app;
 2. runs `npm run db:migrate`, which applies new [migrations](database.md#migrations). If it fails, the deployment
