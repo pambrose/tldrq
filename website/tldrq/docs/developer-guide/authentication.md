@@ -57,7 +57,7 @@ sequenceDiagram
 2. Supabase sends the user to GitHub or Google and back, then to `/auth/callback?code=…`.
 3. `src/app/auth/callback/route.ts` calls `exchangeCodeForSession(code)`, which sets the session cookies, creates
    any missing [default collections](#default-collections-and-notifications), sends the Slack notice, and redirects
-   to the `next` query parameter if there is one (nothing in the app sets it), else `/`.
+   to the `next` query parameter if it is a path on the same site (nothing in the app sets it), else `/`.
 4. With no code, or a failed exchange, it redirects to `/login?error=auth`. `LoginButtons` then shows the
    `error_description` from the URL's hash if Supabase put one there, else "Authentication failed. Please try
    again."
@@ -123,7 +123,8 @@ in either one ends it for both. Step 3's sign-out also ends whatever session the
 
 - `will-navigate` in `electron/main.js` cancels any navigation to a `supabase.co/auth` URL inside the app. When the
   URL has a `provider` parameter, it reopens it as `/auth/login-desktop?provider=…&port=…` in the system browser.
-- `/auth/callback-desktop` without a `port` just redirects to `/`.
+- `/auth/callback-desktop` without a `port` just redirects to `/`. A `port` that isn't a whole number from 1 to 65535
+  sends the browser to `/login?error=auth` without exchanging the code (`src/lib/utils/redirects.ts`).
 - `/auth/desktop` opened outside Electron tries a `tldrq://auth/callback?…` link and, after 1.5 seconds, shows
   "Sign-in successful! You can close this tab and return to the tldrq app." The app doesn't register a `tldrq://`
   handler (`electron/main.js` has none), so the loopback server is the path that actually completes sign-in.

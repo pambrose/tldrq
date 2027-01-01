@@ -3,13 +3,14 @@
 import { Suspense, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { parseLoopbackPort } from "@/lib/utils/redirects";
 
 function LoginDesktopContent() {
   const searchParams = useSearchParams();
 
   useEffect(() => {
     const provider = searchParams.get("provider") as "google" | "github" | null;
-    const port = searchParams.get("port");
+    const port = parseLoopbackPort(searchParams.get("port"));
     if (provider && port) {
       const supabase = createClient();
       // Clear any stale session/PKCE state before starting fresh OAuth. Local scope only:
