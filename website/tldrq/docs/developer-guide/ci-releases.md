@@ -92,11 +92,11 @@ Remove it once `drizzle-kit` no longer depends on `@esbuild-kit`.
 
 A release puts everything on `develop` live. First, prepare it in a pull request into `develop`:
 
-1. Bump `version` in `package.json` and `package-lock.json`. `npm version 0.2.15 --no-git-tag-version` does both.
+1. Bump `version` in `package.json` and `package-lock.json`. `npm version 0.3.1 --no-git-tag-version` does both.
 2. Add a section for the version to `CHANGELOG.md`, which follows
    [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 3. Add the release notes, exactly as they'll be published, to the top of `RELEASE_NOTES.md`.
-4. Open a pull request titled "Bump version to 0.2.15", get the checks green, and merge it.
+4. Open a pull request titled "Bump version to 0.3.1", get the checks green, and merge it.
 
 Once CI passes on `develop`, run this from an up-to-date `develop`, with `gh` signed in:
 
@@ -106,14 +106,14 @@ make release
 
 It checks that the checkout matches `develop` on GitHub, that CI passed for that commit, and that the version is new
 and has its changelog and release notes. Then it lists the commits and asks before going on. If you answer `y`, it tags
-the commit with the version, without a `v` prefix (`0.2.15`), and fast-forwards `master` to it. Railway deploys it once
+the commit with the version, without a `v` prefix (`0.3.1`), and fast-forwards `master` to it. Railway deploys it once
 CI passes on `master`. `make release-check` runs the same checks and stops there.
 
-Last, create the GitHub release, titled with a `v` prefix (`v0.2.15`), using the command it prints. The description
+Last, create the GitHub release, titled with a `v` prefix (`v0.3.1`), using the command it prints. The description
 summarizes the changes and ends with a link to the full diff:
 
 ```text
-**Full Changelog**: https://github.com/pambrose/tldrq/compare/0.2.14...0.2.15
+**Full Changelog**: https://github.com/pambrose/tldrq/compare/0.3.0...0.3.1
 ```
 
 `master` moves only by that fast-forward, so never merge, squash or rebase `develop` into it: the two histories would
@@ -138,7 +138,7 @@ A fix that can't wait for everything else on `develop` goes straight to `master`
 2. Create its GitHub release, which also tags `master`:
 
     ```bash
-    gh release create 0.2.16 --target master --title v0.2.16 --notes-file notes.md
+    gh release create 0.3.2 --target master --title v0.3.2 --notes-file notes.md
     ```
 
 3. Merge `master` into `develop` through a pull request, with a merge commit and never a squash. Otherwise `develop`

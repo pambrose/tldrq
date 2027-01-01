@@ -11,6 +11,45 @@ Versions 0.1.2 and 0.1.4 were never released.
 
 ---
 
+## v0.3.0 — 2027-01-01
+
+tldrq now runs on Railway, with its own PostgreSQL database, instead of Vercel and Supabase. Your bookmarks, collections and share links have all moved with it. **You need to sign in again once**, with the same GitHub or Google account as before. The desktop app doesn't need an update.
+
+### What you'll notice
+
+- **You stay signed in for longer.** A session lasts 90 days from your last visit.
+- **Share links open for everyone.** People signed in to a different tldrq account used to get "not found".
+- Search treats `%` and `_` as ordinary characters.
+
+### Security
+
+- Desktop sign-in uses a single-use token that expires in 3 minutes.
+- Sign-in redirects accept only a valid port number and pages on this site.
+- Stricter checks on share links, collections and bookmarked URLs.
+
+### If you run your own copy
+
+- **Sign-in and the database have changed.** The app now uses Better Auth and connects to PostgreSQL directly, so it needs new settings. [Deployment](https://docs.tldrq.com/developer-guide/deployment/) has the steps.
+- `scripts/copy-from-supabase.ts` copies users, collections, bookmarks and share links from Supabase, and keeps their IDs.
+- Database migrations run before each deployment, and `/api/health` reports whether the app can reach its database.
+- Updating a bookmark or collection that doesn't exist returns 404 instead of 500.
+
+### Development
+
+- **One command to start:** `make dev` runs the app with a local database in Docker. `make help` lists the other commands.
+- **Tests** run with `make test`, and in CI.
+- **Pull requests go to `develop`.** `make release` moves `master` to it, which puts it live.
+- `make electron-build` builds the desktop app. Builds without an Apple certificate get a complete signature again.
+
+### Dependencies
+
+- Added: **better-auth** 1.7, **drizzle-orm** 0.45, **pg** 8.23 and **undici** 8.14
+- Removed: **@supabase/ssr** and **@supabase/supabase-js**
+
+**Full Changelog**: https://github.com/pambrose/tldrq/compare/0.2.14...0.3.0
+
+---
+
 ## v0.2.14 — 2026-12-30
 
 Security release: a crafted page could crash the server when a signed-in user bookmarked it. Pages are now read without building a document tree, and with limits on size and time. If you run your own copy of tldrq, please update.
