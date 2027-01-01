@@ -1,0 +1,39 @@
+name: Base branch
+
+# Pull requests go to develop, where changes wait for the next release. Railway deploys master, so
+# it moves only when a release fast-forwards it (scripts/release.sh) or for an urgent fix from a
+# hotfix/ branch. GitHub offers master as a new pull request's base, so this fails any other pull
+# request into it. Retarget one with `gh pr edit <number> --base develop`. It runs for pull requests
+# into develop too, where it passes, so that retargeting replaces the failed run with a passing one.
+on:
+  pull_request:
+    branches: [develop, master]
+    types: [opened, reopened, synchronize, edited]
+
+# The job reads nothing but its own event.
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  base-branch:
+    name: Check base branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require a hotfix branch for a pull request into master
+        # Branch names come from whoever opened the pull request, so they're never expanded into the script.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$BASE_REF" != master ]; then
+            echo "This pull request goes to $BASE_REF"
+          elif [ "${HEAD_REF#hotfix/}" != "$HEAD_REF" ]; then
+            echo "A hotfix branch may go to master"
+          else
+            echo "::error::Pull requests go to develop. Retarget this one with: gh pr edit <number> --base develop"
+            exit 1
+          fi

@@ -1,4 +1,4 @@
-.PHONY: default help dev test check db-start db-stop db-shell db-reset electron-build \
+.PHONY: default help dev test check db-start db-stop db-shell db-reset electron-build release release-check \
 	docs-serve docs-build docs-clean upgrade-site
 
 # The local development database, in Docker. CI tests against the same image.
@@ -67,6 +67,12 @@ db-reset: db-start  ## Erase the local database and create it again (asks first)
 # npm ci installs the exact versions in electron/package-lock.json.
 electron-build:  ## Build the macOS desktop app into electron/dist
 	cd electron && npm ci && npm run build
+
+release-check:  ## Check that develop is ready to release, changing nothing
+	@sh scripts/release.sh --check
+
+release:  ## Put develop live: tag the version in package.json and move master to it (asks first)
+	@sh scripts/release.sh
 
 docs-serve: docs-clean  ## Serve the docs site locally with Zensical (http://localhost:8000)
 	cd $(SITE_DIR) && uv run zensical serve

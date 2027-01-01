@@ -69,6 +69,8 @@ Run these from the repository root. `make help` lists them all, including those 
 | `make db-shell` | Opens `psql` in the database |
 | `make db-reset` | Asks first, then erases the database and creates it again, with empty tables |
 | `make electron-build` | Builds [the desktop app](desktop.md#running-and-building) |
+| `make release` | Puts `develop` live, after asking. See [Releases](ci-releases.md#releases) |
+| `make release-check` | Checks that `develop` is ready to release, and changes nothing |
 
 `make check` uses the packages you have installed, where CI starts with `npm ci`. If the schema changed without a
 migration, it writes one to `drizzle/` and stops, so you can review it.
