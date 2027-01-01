@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { parseLoopbackPort } from "@/lib/utils/redirects";
 import { notifySlackUserLogin } from "@/lib/utils/slack";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const port = searchParams.get("port");
+  const rawPort = searchParams.get("port");
+  const port = parseLoopbackPort(rawPort);
 
-  if (code) {
+  // Refuse a bad port before the code is exchanged, so no session is created for it.
+  if (code && (rawPort === null || port !== null)) {
     const supabase = await createClient();
     const { data: sessionData, error } =
       await supabase.auth.exchangeCodeForSession(code);
