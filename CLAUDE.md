@@ -9,9 +9,14 @@ npm run dev      # Start development server (Next.js 16 + Turbopack)
 npm run build    # Production build
 npm start        # Start production server
 npm run lint     # ESLint
-npm test         # node --test; needs a Postgres server (see tests/database.ts)
+npm test         # node --test; needs a Postgres server, which make test provides
 npm run db:generate  # Write a migration after changing src/lib/db/schema.ts
 npm run db:migrate   # Apply migrations to DATABASE_URL
+make dev         # Start the local database in Docker, migrate it, run the dev server
+make test        # Run the tests on that database's server
+make check       # What the CI workflow runs: lint, missing migrations, tests, build
+make db-start    # Also db-stop (keeps the data), db-shell (psql), db-reset (erases it, asks first)
+make electron-build  # Build the macOS app into electron/dist
 make docs-serve  # Serve the docs site (website/tldrq/) at http://localhost:8000; needs uv
 make docs-build  # Nav check + strict Zensical build, as the Documentation workflow runs it
 ```

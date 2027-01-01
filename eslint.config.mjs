@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Scratch files written by the Remember plugin.
     ".remember/**",
+    // Other checkouts of this repository, with their own builds.
+    ".worktrees/**",
     // The docs site: its uv environment and build output contain third-party bundles.
     "website/**",
   ]),
