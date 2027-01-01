@@ -13,7 +13,7 @@ Versions 0.1.2 and 0.1.4 were never released.
 
 For the release notes exactly as published, see [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
-## [Unreleased]
+## [0.3.0] - 2027-01-01
 
 Moves the app and its data to Railway. Everyone has to sign in again once.
 
@@ -38,8 +38,13 @@ Moves the app and its data to Railway. Everyone has to sign in again once.
 - Share links open for people signed in to a different tldrq account, who used to get "not found"
 - Desktop app builds without an Apple certificate get a complete signature again
 
+### Removed
+
+- The `@supabase/ssr` and `@supabase/supabase-js` packages, and Supabase's SQL files
+
 ### Security
 
+- Sign-in redirects accept only a valid port number and pages on this site
 - Desktop sign-in uses a single-use token that expires in 3 minutes
 - Stricter checks on share links, collections and bookmarked URLs
 
@@ -452,6 +457,7 @@ Maintenance release. No user-facing feature changes.
 
 - Initial implementation of the Reading List web app
 
+[0.3.0]: https://github.com/pambrose/tldrq/compare/0.2.14...0.3.0
 [0.2.14]: https://github.com/pambrose/tldrq/compare/0.2.13...0.2.14
 [0.2.13]: https://github.com/pambrose/tldrq/compare/0.2.12...0.2.13
 [0.2.12]: https://github.com/pambrose/tldrq/compare/0.2.11...0.2.12
