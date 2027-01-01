@@ -7,7 +7,8 @@ export default defineRailway(() => {
   const db = postgres("Postgres");
 
   const web = service("web", {
-    source: github("pambrose/tldrq", { branch: "master" }),
+    // checkSuites is "Wait for CI": a commit deploys only after its checks pass.
+    source: github("pambrose/tldrq", { branch: "master", checkSuites: true }),
     build: "npm run build",
     // A failed migration stops the deployment, and the previous one keeps running.
     preDeploy: "npm run db:migrate",
