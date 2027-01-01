@@ -43,7 +43,8 @@ Then, in Railway's dashboard:
 
 1. Set the web service's variables (see [Configuration](configuration.md#environment-variables)). `DATABASE_URL` is
    already set, as a reference to the Postgres service.
-2. Turn on **Wait for CI** for the web service, so a commit deploys only after its checks pass.
+2. Connect your GitHub account, and give Railway's GitHub app access to the repository. Then turn on automatic
+   deployments in the web service's settings. Without that access, Railway doesn't deploy new commits.
 3. Set a backup schedule for Postgres.
 4. Add `tldrq.com` as a custom domain of the web service, then create the DNS records that Railway shows: an `ALIAS`
    (or flattened `CNAME`) record for `tldrq.com`, and the `TXT` record that proves you own it. Without the `TXT`
