@@ -9,17 +9,20 @@ npm run dev      # Start development server (Next.js 16 + Turbopack)
 npm run build    # Production build
 npm start        # Start production server
 npm run lint     # ESLint
+npm test         # node --test; needs a Postgres server (see tests/database.ts)
+npm run db:generate  # Write a migration after changing src/lib/db/schema.ts
+npm run db:migrate   # Apply migrations to DATABASE_URL
 make docs-serve  # Serve the docs site (website/tldrq/) at http://localhost:8000; needs uv
 make docs-build  # Nav check + strict Zensical build, as the Documentation workflow runs it
 ```
 
-No test framework is configured.
+Tests are in `tests/` and use Node's built-in runner through `tsx`.
 
-The docs site at https://docs.tldrq.com is built from `website/tldrq/` and deployed to GitHub Pages by `.github/workflows/docs.yml` on pushes to `master`. Pages include `supabase/schema.sql`, both `package.json` files, the workflows and the Dependabot config via `pymdownx.snippets`; when a page starts including another file, add it to both path lists in `docs.yml`.
+The docs site at https://docs.tldrq.com is built from `website/tldrq/` and deployed to GitHub Pages by `.github/workflows/docs.yml` on pushes to `master`. Pages include `src/lib/db/schema.ts`, `.railway/railway.ts`, both `package.json` files, the workflows and the Dependabot config via `pymdownx.snippets`; when a page starts including another file, add it to both path lists in `docs.yml`.
 
 ## Architecture
 
-Next.js 16 App Router with Supabase (PostgreSQL + OAuth) and Tailwind CSS v4.
+Next.js 16 App Router with PostgreSQL (Drizzle), Better Auth and Tailwind CSS v4. The app and database run in one Railway project, described by `.railway/railway.ts`.
 
 ### Server vs Client Components
 
@@ -30,16 +33,17 @@ Server components fetch data and pass it as props to client components. Client c
 
 ### Auth Flow
 
-1. **Proxy** (`src/proxy.ts`) runs `updateSession` on every request — refreshes session cookies, redirects unauthenticated users to `/login` (except `/login`, `/auth/*`, `/share/*`)
-2. OAuth sign-in calls `supabase.auth.signInWithOAuth()` → redirects to provider → returns to `/auth/callback`
-3. Callback exchanges code for session and creates default collections ("Videos", "Tweets", "Articles", "Repos") for the user
-4. Two Supabase clients: `server.ts` (uses `await cookies()`, for server components/API routes) and `client.ts` (browser, for OAuth initiation)
-5. `(main)/layout.tsx` uses `getClaims()` rather than a second `getUser()`, so the proxy's check is the only Auth round trip when the project uses asymmetric signing keys
+1. **Proxy** (`src/proxy.ts`) looks up the session on every request and redirects signed-out users to `/login` (except `/login`, `/auth/*`, `/share/*`, `/api/auth/*`, `/api/health`). It also passes on the cookie when a session is extended, since pages can't set cookies
+2. `authClient.signIn.social()` → provider → `/api/auth/callback/{provider}`, handled by Better Auth (`src/lib/auth.ts`)
+3. A hook in `auth.ts` runs on each new session: creates missing default collections ("Videos", "Tweets", "Articles", "Repos") and notifies Slack
+4. Server code gets the user from `getCurrentUser()` (`src/lib/session.ts`); API routes use `withUser` (`src/lib/utils/api.ts`)
+5. Desktop sign-in hands over a single-use token. `/auth/callback-desktop` keeps the parameter names `access_token` and `refresh_token`, because installed copies of the app wait for both
+6. Build redirects with `appUrl()`, not `request.url`, which can hold an internal address behind Railway's proxy
 
-### Supabase Failures
+### Database Failures
 
-- `server.ts` sets `db: { retry: false }`, because the default retries hold a page open for about 30 seconds per read during an outage
-- When Supabase Auth can't be reached, the proxy returns a 503 instead of redirecting to `/login`: a self-reloading notice for pages, `{ error: "message" }` for `/api/*`
+- `src/lib/db/client.ts` gives up on a connection after 5 seconds and a query after 10
+- When the database can't be reached, the proxy returns a 503 instead of redirecting to `/login`: a self-reloading notice for pages, `{ error: "message" }` for `/api/*`
 - Server pages throw on a failed read, which renders `src/app/error.tsx`. Treating a failed read as empty would show "0 bookmarks" or a false 404. `(main)/loading.tsx` is the dashboard skeleton
 
 ### Metadata Fetching (`src/lib/utils/metadata.ts`)
@@ -73,8 +77,10 @@ Four levels: urgent, high, normal, low. Database has a computed `priority_order`
 
 - Path alias: `@/*` maps to `./src/*`
 - All API routes return `{ error: "message" }` on failure
-- Row Level Security on all tables — users can only access their own data
-- Public collections viewable by anonymous users via share slug
+- Collections, bookmarks and shared views are read and written only through `src/lib/db/queries.ts`. Nothing in the database separates users, so every function there takes a `userId` and filters by it. Cover new ones in `tests/queries.test.ts`
+- Public share lookups (`getSharedView`, `getPublicCollection`) are limited by slug instead
+- Fetch user-supplied URLs with `publicFetch`, never `fetch`: the server shares a private network with the database
+- Log database errors with `rootCause`: a failed query's own message includes its values, such as session tokens
 - `referrerPolicy="no-referrer"` on avatar images (Google blocks with referrer)
 - `suppressHydrationWarning` on `<html>` due to theme script class mutation
 - Version displayed in header, sourced from `package.json`
@@ -82,14 +88,19 @@ Four levels: urgent, high, normal, low. Database has a computed `priority_order`
 ## Environment Variables
 
 ```
-NEXT_PUBLIC_SUPABASE_URL
-NEXT_PUBLIC_SUPABASE_ANON_KEY
-SLACK_WEBHOOK_URL              # Optional — Slack incoming webhook for bookmark notifications
+DATABASE_URL
+BETTER_AUTH_URL                # The site's own address
+BETTER_AUTH_SECRET
+GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET
+GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+SLACK_WEBHOOK_URL              # Optional — Slack incoming webhook for sign-in notifications
 ```
 
 ## Database
 
-Two tables defined in `supabase/migrations/001_schema.sql`. Reset with `supabase/drop_all.sql`.
+Defined in `src/lib/db/schema.ts`, with migrations in `drizzle/`. Railway applies them before each deployment.
 
 - **collections**: id, user_id, name, is_public, share_slug, created_at
 - **bookmarks**: id, user_id, collection_id, url, title, description, image_url, site_name, repo_stars, repo_forks, repo_language, is_read, priority, priority_order (computed), created_at
+- **shared_views**: id, user_id, slug, title, collection_id, collection_uncategorized, filter, priority, sort, search, is_active, created_at
+- **user**, **session**, **account**, **verification**: Better Auth's tables

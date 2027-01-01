@@ -1,22 +1,12 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { errorResponse, withUser } from "@/lib/utils/api";
 import { fetchOGMetadata } from "@/lib/utils/metadata";
 
 export async function GET(request: Request) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  return withUser(async () => {
+    const url = new URL(request.url).searchParams.get("url");
+    if (!url) return errorResponse("URL is required", 400);
 
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const { searchParams } = new URL(request.url);
-  const url = searchParams.get("url");
-
-  if (!url) {
-    return NextResponse.json({ error: "URL is required" }, { status: 400 });
-  }
-
-  const metadata = await fetchOGMetadata(url);
-  return NextResponse.json(metadata);
+    return NextResponse.json(await fetchOGMetadata(url));
+  });
 }

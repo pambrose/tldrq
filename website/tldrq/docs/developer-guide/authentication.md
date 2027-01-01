@@ -4,35 +4,42 @@ icon: lucide/key-round
 
 # Authentication
 
-tldrq has no passwords: users sign in with GitHub or Google through Supabase Auth, and the session lives in cookies
-that `@supabase/ssr` manages. The desktop app signs in through the system browser and hands the session back to
-the app.
+tldrq has no passwords: users sign in with GitHub or Google. [Better Auth](https://better-auth.com) runs inside the
+app, keeps users and sessions in the app's own Postgres, and puts the session in a cookie. The desktop app signs in
+through the system browser and hands the session back to the app.
 
-## Supabase clients
+## The pieces
 
-| File | Function | Used by |
-|---|---|---|
-| `src/lib/supabase/server.ts` | `createClient()` (async): `createServerClient` with `await cookies()` | Server components and route handlers |
-| `src/lib/supabase/client.ts` | `createClient()`: `createBrowserClient` | The browser: starting OAuth, `setSession`, signing out |
-| `src/lib/supabase/middleware.ts` | `updateSession(request)`: `createServerClient` over the request's cookies | The proxy |
+| File | Holds |
+|---|---|
+| `src/lib/auth.ts` | The Better Auth configuration: providers, session length, the desktop token and the sign-in hook |
+| `src/app/api/auth/[...all]/route.ts` | Better Auth's endpoints, under `/api/auth/` |
+| `src/lib/auth-client.ts` | `authClient`, for the browser: starting sign-in, signing out |
+| `src/lib/session.ts` | `getCurrentUser()`, for server components and route handlers |
+| `src/proxy.ts` | The session check on every request |
 
-The server client's `setAll` swallows errors: Server Components can't set cookies, and the proxy refreshes the
-session anyway.
+Users, sessions and provider accounts are in the `user`, `session`, `account` and `verification` tables
+(see [Database](database.md#sign-in-tables)). Access tokens from GitHub and Google are stored encrypted; nothing
+uses them after sign-in.
+
+A session lasts 90 days and is extended at most once a day while it's in use. The cookie is `HttpOnly`, so scripts
+can't read it.
 
 ## The proxy
 
-`src/proxy.ts` (the Next.js 16 name for middleware) runs `updateSession` on every request except `_next/static`,
-`_next/image`, `favicon.ico` and image files (`svg`, `png`, `jpg`, `jpeg`, `gif`, `webp`).
+`src/proxy.ts` (the Next.js 16 name for middleware) runs on every request except `_next/static`, `_next/image`,
+`favicon.ico` and image files (`svg`, `png`, `jpg`, `jpeg`, `gif`, `webp`).
 
-`updateSession` calls `supabase.auth.getUser()`, which refreshes the session and writes the refreshed cookies to
-the response. If there's no user, any path other than `/login`, `/auth/*` and `/share/*` is redirected to `/login`.
-That includes `/api/*`: a signed-out API call gets the redirect before its handler's own 401 check runs.
+It looks the session up in Postgres. If there's no user, any path other than `/login`, `/auth/*`, `/share/*`,
+`/api/auth/*` and `/api/health` is redirected to `/login`. That includes `/api/*`: a signed-out API call gets the
+redirect before its handler's own 401 check runs. When the check extends the session, the proxy passes the new
+cookie on, because pages can't set cookies.
 
-If Supabase Auth can't be reached, those paths get a 503 instead of the redirect, so an outage doesn't look like a
+If the database can't be reached, those paths get a 503 instead of the redirect, so an outage doesn't look like a
 sign-out. Pages get a short HTML notice that reloads itself, and `/api/*` gets `{ error: "..." }`.
 
-`src/app/(main)/layout.tsx` calls `getClaims()` before rendering the dashboard. With asymmetric signing keys that
-verifies the token locally, so the proxy's `getUser()` is the only Auth round trip for the page.
+Pages and route handlers check again with `getCurrentUser()`, which also gives them the user ID that every query
+needs.
 
 ## Web sign-in
 
@@ -40,39 +47,37 @@ verifies the token locally, so the proxy's `getUser()` is the only Auth round tr
 sequenceDiagram
     participant B as Browser
     participant T as tldrq
-    participant S as Supabase Auth
     participant O as GitHub or Google
-    B->>S: signInWithOAuth, redirectTo origin + /auth/callback
-    S->>O: authorize
-    O-->>S: approved
-    S-->>B: redirect to /auth/callback with a code
-    B->>T: GET /auth/callback
-    T->>S: exchangeCodeForSession(code)
-    T->>T: create missing default collections, notify Slack
-    T-->>B: redirect to / with session cookies
+    B->>T: POST /api/auth/sign-in/social
+    T-->>B: the provider's URL, and a state cookie
+    B->>O: authorize
+    O-->>B: redirect to /api/auth/callback/provider with a code
+    B->>T: GET /api/auth/callback/provider
+    T->>O: exchange the code, read the profile
+    T->>T: create the session and missing default collections, notify Slack
+    T-->>B: redirect to / with the session cookie
 ```
 
-1. `LoginButtons` (`src/components/auth/login-buttons.tsx`) calls
-   `signInWithOAuth({ provider, options: { redirectTo: origin + "/auth/callback" } })`.
-2. Supabase sends the user to GitHub or Google and back, then to `/auth/callback?code=…`.
-3. `src/app/auth/callback/route.ts` calls `exchangeCodeForSession(code)`, which sets the session cookies, creates
-   any missing [default collections](#default-collections-and-notifications), sends the Slack notice, and redirects
-   to the `next` query parameter if it is a path on the same site (nothing in the app sets it), else `/`.
-4. With no code, or a failed exchange, it redirects to `/login?error=auth`. `LoginButtons` then shows the
-   `error_description` from the URL's hash if Supabase put one there, else "Authentication failed. Please try
-   again."
+1. `LoginButtons` (`src/components/auth/login-buttons.tsx`) calls `authClient.signIn.social({ provider, callbackURL: "/" })`.
+2. The provider sends the user back to `/api/auth/callback/github` or `/api/auth/callback/google`.
+3. Better Auth finds the user by the provider's own ID for them. Failing that, it links the new provider to a user
+   with the same email address, if the provider says the address is verified. Failing that, it creates a user.
+4. If anything fails, the user lands on `/login?error=…`, and `LoginButtons` shows "Authentication failed. Please
+   try again."
+
+Better Auth only redirects to paths on the site itself.
 
 ## Default collections and notifications
 
-Both callbacks, `/auth/callback` and `/auth/callback-desktop`, select the user's collections named Videos, Tweets,
-Articles and Repos, insert the ones that are missing, and call `notifySlackUserLogin` (see
-[Slack sign-in notifications](configuration.md#slack-sign-in-notifications)). The two route handlers duplicate this
-code, so change both together.
+A hook in `src/lib/auth.ts` runs after each new session is created, for web and desktop sign-in alike. It creates
+whichever of Videos, Tweets, Articles and Repos the user doesn't have, and calls `notifySlackUserLogin` (see
+[Slack sign-in notifications](configuration.md#slack-sign-in-notifications)). If either fails, the error is logged
+and the sign-in goes ahead.
 
 ## Desktop sign-in
 
-Electron's window doesn't handle the providers' passkey and PKCE flows well, so the desktop app signs in through
-the system browser and gets the tokens back over a loopback HTTP server.
+Electron's window doesn't handle the providers' passkey flows well, so the desktop app signs in through the system
+browser and gets the session back over a loopback HTTP server.
 
 ``` mermaid
 sequenceDiagram
@@ -80,71 +85,52 @@ sequenceDiagram
     participant L as Local server 127.0.0.1
     participant B as System browser
     participant T as tldrq.com
-    participant S as Supabase and provider
     A->>A: LoginButtons sees Electron, calls window.open
     A->>B: openExternal /auth/login-desktop with provider and port
-    B->>T: GET /auth/login-desktop
-    B->>B: signOut local, then signInWithOAuth
-    B->>S: OAuth
-    S-->>B: redirect to /auth/callback-desktop with code and port
-    B->>T: GET /auth/callback-desktop
-    T->>S: exchangeCodeForSession(code)
-    T-->>B: redirect to 127.0.0.1 port /auth/callback with tokens
-    B->>L: GET /auth/callback with tokens
+    B->>T: web sign-in, returning to /auth/callback-desktop
+    T-->>B: redirect to 127.0.0.1 port /auth/callback with a single-use token
+    B->>L: GET /auth/callback
     L-->>B: Sign-in successful page
-    L->>A: load tldrq.com /auth/desktop with tokens
-    A->>T: /auth/desktop calls setSession
-    A->>A: router.replace to /
+    L->>A: load tldrq.com /auth/desktop with the token
+    A->>T: exchange the token for the session cookie
+    A->>A: load /
 ```
 
-1. In the app, `LoginButtons` sees `Electron` in the user agent and, instead of starting OAuth, calls
+1. In the app, `LoginButtons` sees `Electron` in the user agent and, instead of starting sign-in, calls
    `window.open(origin + "/auth/login-desktop?provider=…")`.
 2. `setWindowOpenHandler` in `electron/main.js` appends `&port=` and the local server's port, and opens the URL in
    the default browser with `shell.openExternal`.
-3. In the browser, `src/app/auth/login-desktop/page.tsx` calls `signOut({ scope: "local" })` to clear any stale
-   session or PKCE state, then `signInWithOAuth` with `redirectTo: origin + "/auth/callback-desktop?port=…"`.
-4. After the provider, `src/app/auth/callback-desktop/route.ts` exchanges the code (in the browser's request),
-   creates missing default collections, sends the Slack notice, and redirects to
-   `http://127.0.0.1:<port>/auth/callback?access_token=…&refresh_token=…`.
+3. In the browser, `src/app/auth/login-desktop/page.tsx` starts the usual web sign-in, with
+   `/auth/callback-desktop?port=…` as the page to return to.
+4. `src/app/auth/callback-desktop/route.ts` creates a one-time token for the browser's new session and redirects to
+   `http://127.0.0.1:<port>/auth/callback?access_token=…&refresh_token=unused`.
 5. The app's local server, listening on `127.0.0.1` at a random port since the app started, answers with a page
-   reading "Sign-in successful! You can close this tab." and loads
-   `https://tldrq.com/auth/desktop?access_token=…&refresh_token=…` in the main window.
-6. `src/app/auth/desktop/page.tsx` sees the Electron user agent, calls `supabase.auth.setSession` with the two
-   tokens, and `router.replace("/")`.
+   reading "Sign-in successful! You can close this tab." and loads `https://tldrq.com/auth/desktop` with the same
+   parameters in the main window.
+6. `src/app/auth/desktop/page.tsx` sees the Electron user agent, exchanges the token for the session cookie, and
+   loads `/`.
 
-The tokens travel in URL query strings: the system browser's redirect to the loopback address leaves them in its
-history, and the app's request for `/auth/desktop` sends them to tldrq.com in the URL.
+The token is left in the browser's history, but it works once and only for 3 minutes. The database holds just a hash
+of it. It travels as `access_token`, next to an unused `refresh_token`, because copies of the app built before the
+move to Better Auth wait for both names.
 
-Step 4 exchanges the code in the system browser's request, so it also stores the session in that browser's cookies,
-and the app then uses the same tokens. The app and that browser therefore share one session: a local-scope sign-out
-in either one ends it for both. Step 3's sign-out also ends whatever session the browser had before.
+The app and that browser share one session, so signing out in either one ends it for both.
 
-### Fallbacks
-
-- `will-navigate` in `electron/main.js` cancels any navigation to a `supabase.co/auth` URL inside the app. When the
-  URL has a `provider` parameter, it reopens it as `/auth/login-desktop?provider=…&port=…` in the system browser.
-- `/auth/callback-desktop` without a `port` just redirects to `/`. A `port` that isn't a whole number from 1 to 65535
-  sends the browser to `/login?error=auth` without exchanging the code (`src/lib/utils/redirects.ts`).
-- `/auth/desktop` opened outside Electron tries a `tldrq://auth/callback?…` link and, after 1.5 seconds, shows
-  "Sign-in successful! You can close this tab and return to the tldrq app." The app doesn't register a `tldrq://`
-  handler (`electron/main.js` has none), so the loopback server is the path that actually completes sign-in.
+A `port` that isn't a whole number from 1 to 65535 sends the browser to `/login?error=auth`
+(`src/lib/utils/redirects.ts`).
 
 ## Signing out
 
-`SignOutButton` (`src/components/layout/sign-out-button.tsx`) calls `signOut({ scope: "local" })` and
-`router.push("/login")`. The local scope ends only the current session; Supabase's default, global scope would end
-every session the user has, on every device. `/auth/login-desktop` uses the local scope for the same reason.
+`SignOutButton` (`src/components/layout/sign-out-button.tsx`) calls `authClient.signOut()`, which deletes the
+session, and then `router.push("/login")`. The user's sessions on other devices stay signed in.
 
-## Supabase redirect URLs
+## Callback URLs
 
-Sign-in returns to whatever origin it started from, so Supabase's redirect URL list needs, for every origin users
-sign in from, `<origin>/auth/callback`, plus `<origin>/auth/callback-desktop` where the desktop app is used. For
-example:
+GitHub and Google only return to addresses registered with them. For each address users sign in from, register:
 
 ```text
-https://tldrq.com/auth/callback
-https://tldrq.com/auth/callback-desktop
-http://localhost:3000/auth/callback
+https://tldrq.com/api/auth/callback/github
+https://tldrq.com/api/auth/callback/google
 ```
 
-[Deployment](deployment.md#3-url-configuration) covers the rest of the Supabase setup.
+`BETTER_AUTH_URL` must be that same address. [Deployment](deployment.md#1-oauth-apps) covers the setup.

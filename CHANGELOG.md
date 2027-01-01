@@ -13,6 +13,31 @@ Versions 0.1.2 and 0.1.4 were never released.
 
 For the release notes exactly as published, see [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
+## [Unreleased]
+
+Moves the app and its data to Railway. Everyone has to sign in again once.
+
+### Changed
+
+- The app and its PostgreSQL database run in one Railway project, replacing Vercel and Supabase
+- Better Auth handles GitHub and Google sign-in. Sessions last 90 days from the last visit
+- Updating a bookmark or collection that doesn't exist returns 404 instead of 500
+- Search treats `%` and `_` as ordinary characters
+
+### Added
+
+- Tests, run by `npm test` and in CI
+- `/api/health`, which Railway checks before sending traffic to a new deployment
+
+### Fixed
+
+- Share links open for people signed in to a different tldrq account, who used to get "not found"
+
+### Security
+
+- Desktop sign-in uses a single-use token that expires in 3 minutes
+- Stricter checks on share links, collections and bookmarked URLs
+
 ## [0.2.14] - 2026-12-30
 
 Security release: a crafted page could crash the server when it was bookmarked. Also

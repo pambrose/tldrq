@@ -8,7 +8,8 @@ icon: lucide/git-pull-request
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `master`. Its one job, `verify`, named
 **Lint and build**, runs on `ubuntu-latest`: check out, set up Node 26 with the npm cache, `npm ci`,
-`npm run lint`, `npm run build`. It needs no secrets.
+lint, run the tests against a Postgres service container, check that the schema has no change without a migration, and
+build. It needs no secrets.
 
 ```yaml title=".github/workflows/ci.yml"
 --8<-- ".github/workflows/ci.yml"
@@ -19,7 +20,7 @@ icon: lucide/git-pull-request
 `.github/workflows/docs.yml` builds and publishes this site.
 
 - **When it runs**: on pull requests and pushes to `master` that change `website/**` or a repository file a page
-  includes (the schema, the two `package.json` files, the workflows and the Dependabot config), and on manual runs
+  includes (the schema, the Railway config, the two `package.json` files, the workflows and the Dependabot config), and on manual runs
   (`workflow_dispatch`).
 - **The `docs` job** checks that the nav and the pages match (`check_nav.py`, since `--strict` doesn't catch a nav
   entry whose page is missing), then builds with `zensical build --clean --strict`, which fails on broken links,
@@ -41,8 +42,7 @@ in the workflow, so changing it rebuilds the site.
 
 Two layers protect `master`:
 
-- **Classic branch protection** requires the **GitGuardian Security Checks**, **Lint and build**, **Vercel** and
-  **Vercel Preview Comments** checks, and requires a branch to be up to date with `master` before it merges. It
+- **Classic branch protection** requires the **GitGuardian Security Checks** and **Lint and build** checks, and requires a branch to be up to date with `master` before it merges. It
   isn't enforced for admins.
 - **A repository ruleset**, "master protection", also requires **Lint and build**, with a bypass for repository
   admins.
@@ -64,6 +64,9 @@ or compromised version has time to be caught; security updates skip the wait.
 - **npm, `electron/`**: one grouped PR. CI doesn't build the desktop app, so check these by hand with `npm start`
   (see [Desktop App Internals](desktop.md#testing-changes)).
 - **GitHub Actions**: one grouped PR, which covers the SHA-pinned actions in `docs.yml` too.
+
+`overrides` in `package.json` replaces an old `esbuild` that `drizzle-kit` brings in and that has a known vulnerability.
+Remove it once `drizzle-kit` no longer depends on `@esbuild-kit`.
 
 ```yaml title=".github/dependabot.yml"
 --8<-- ".github/dependabot.yml"
@@ -93,6 +96,6 @@ tldrq's releases follow one process, visible in its tags and in pull requests su
     gh release create 0.2.15 --target master --title v0.2.15 --notes-file notes.md
     ```
 
-The app shows the version from `package.json` in its header and on the sign-in page. Vercel deploys the merge, so
+The app shows the version from `package.json` in its header and on the sign-in page. Railway deploys the merge, so
 the release is live once that deploy finishes. The desktop wrapper's own version, in `electron/package.json`, isn't
 part of this process.

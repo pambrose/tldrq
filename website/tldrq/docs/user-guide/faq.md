@@ -69,8 +69,8 @@ come back in a few minutes.
 
 ### Can someone see my bookmarks?
 
-Only through the [share links](sharing.md) you create, and those are best treated as public: anyone can find
-them, not only the people you send them to. See [Privacy](sharing.md#privacy).
+Only through the [share links](sharing.md) you create. Anyone who has a link can open it, including people it was passed
+on to. See [Privacy](sharing.md#privacy).
 
 ### Can I turn off a share link?
 

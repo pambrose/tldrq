@@ -1,50 +1,25 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createSharedView } from "@/lib/db/queries";
+import { withUser } from "@/lib/utils/api";
 import { generateShareSlug } from "@/lib/utils/slug";
 
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  return withUser(async (userId) => {
+    const body = await request.json();
 
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const body = await request.json();
-  const {
-    collection_id,
-    collection_uncategorized,
-    filter,
-    priority,
-    sort,
-    search,
-    title,
-  } = body;
-
-  // Always create a new shared view (title makes each share unique)
-  const slug = generateShareSlug();
-  const { data, error } = await supabase
-    .from("shared_views")
-    .insert({
-      user_id: user.id,
+    // Always create a new shared view (title makes each share unique)
+    const slug = generateShareSlug();
+    await createSharedView(userId, {
       slug,
-      collection_id: collection_id || null,
-      collection_uncategorized: !!collection_uncategorized,
-      filter: filter || null,
-      priority: priority || null,
-      sort: sort || null,
-      search: search || null,
-      title: title || null,
-    })
-    .select("slug")
-    .single();
+      collection_id: body.collection_id || null,
+      collection_uncategorized: !!body.collection_uncategorized,
+      filter: body.filter || null,
+      priority: body.priority || null,
+      sort: body.sort || null,
+      search: body.search || null,
+      title: body.title || null,
+    });
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-
-  return NextResponse.json({
-    slug: data.slug,
-    url: `/share/${data.slug}`,
-  }, { status: 201 });
+    return NextResponse.json({ slug, url: `/share/${slug}` }, { status: 201 });
+  });
 }

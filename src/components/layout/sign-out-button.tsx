@@ -1,15 +1,18 @@
 "use client";
 
-import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
+import { authClient } from "@/lib/auth-client";
 
 export function SignOutButton() {
   const router = useRouter();
 
   const handleSignOut = async () => {
-    const supabase = createClient();
-    // Local scope: end only this browser's session, not the user's sessions on other devices
-    await supabase.auth.signOut({ scope: "local" });
+    // Ends only this session, not the user's sessions on other devices
+    const { error } = await authClient.signOut();
+    if (error) {
+      alert("Failed to sign out");
+      return;
+    }
     router.push("/login");
   };
 
