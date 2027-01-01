@@ -13,7 +13,8 @@
     "mac": {
       "category": "public.app-category.productivity",
       "target": "dmg",
-      "icon": "icon.icns"
+      "icon": "icon.icns",
+      "identity": "-"
     }
   },
   "devDependencies": {

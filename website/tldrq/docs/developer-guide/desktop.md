@@ -64,7 +64,8 @@ npm start          # electron .
 npm run build      # electron-builder --mac
 ```
 
-`npm run build` writes a DMG to `electron/dist/`, which is gitignored along with `electron/node_modules/`.
+`npm run build` writes a DMG to `electron/dist/`, which is gitignored along with `electron/node_modules/`. From the
+repository root, `make electron-build` installs the exact versions in `electron/package-lock.json` and builds it.
 
 `npm install` doesn't fetch the Electron binary. The first `npm start` downloads it and checks it against the
 package's checksums, so that run takes longer.
@@ -79,7 +80,9 @@ electron-builder's settings, under `build`:
 
 - `appId` `com.tldrq.app` and `productName` `tldrq`;
 - the macOS category `public.app-category.productivity`;
-- a `dmg` target, with `icon.icns` as the app icon.
+- a `dmg` target, with `icon.icns` as the app icon;
+- `identity` `-`, which signs the app without an Apple certificate. Without it, electron-builder skips signing and
+  leaves an incomplete signature.
 
 The wrapper's `version` is its own; the web app's releases don't change it.
 
