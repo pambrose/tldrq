@@ -32,14 +32,9 @@ The page's heading is the title you gave the link. Without one, it's built from 
 " · ": the collection's name or "Uncategorized", the priority, the read filter, and `Search: term`. A link with no
 settings at all is headed "All bookmarks". Under the heading: "N bookmarks · Shared view".
 
-!!! warning "Signed-in tldrq users see "not found""
-    Someone signed in to tldrq with a different account gets a "not found" page instead of your bookmarks. The page
-    looks the link up as the person viewing it, and tldrq's database only lets signed-out visitors and the link's
-    owner do that. They can open the link in a private window, or sign out first.
-
 !!! tip "Give links for a collection a title"
-    Signed-out viewers see the heading without the collection's name, because your collections aren't public. A
-    title makes the link read the way you meant it.
+    The heading leaves out the collection's name, because your collections aren't public. A title makes the link read
+    the way you meant it.
 
 Each bookmark shows its thumbnail, its title (linking to the page), its hostname and description, its priority
 border and badge, and repository stats. The page doesn't show whether you've read a bookmark, when you saved it, or
@@ -65,6 +60,5 @@ Earlier versions of tldrq could make a whole collection public. Those links stil
 
 ## Privacy
 
-Only you can see your bookmarks, except through the share links you create. Treat every share link as public:
-tldrq's database lets anyone list the active share links (and the older public collections), so what a link shows
-can be found without the link itself. Share only views you'd be happy for anyone to see.
+Only you can see your bookmarks, except through the share links you create. Anyone who has a link can open it, without
+signing in, and can pass it on. Share only views you'd be happy for anyone to see.

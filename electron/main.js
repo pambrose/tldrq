@@ -14,7 +14,7 @@ let mainWindow;
 let authServer;
 let authServerPort;
 
-// Start a local HTTP server to receive OAuth callback tokens
+// Start a local HTTP server to receive the sign-in token from the system browser
 function startAuthServer() {
   return new Promise((resolve) => {
     authServer = http.createServer((req, res) => {
@@ -82,24 +82,6 @@ function createWindow() {
   };
   mainWindow.webContents.on("did-finish-load", injectDragCSS);
   mainWindow.webContents.on("did-navigate-in-page", injectDragCSS);
-
-  // Intercept Supabase OAuth navigations — redirect to system browser
-  mainWindow.webContents.on("will-navigate", (event, url) => {
-    if (url.includes("supabase.co/auth")) {
-      event.preventDefault();
-      try {
-        const parsed = new URL(url);
-        const provider = parsed.searchParams.get("provider");
-        if (provider) {
-          shell.openExternal(
-            `${SITE_URL}/auth/login-desktop?provider=${provider}&port=${authServerPort}`
-          );
-        }
-      } catch {
-        shell.openExternal(url);
-      }
-    }
-  });
 
   // Open external links in the default browser
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {

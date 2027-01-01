@@ -4,19 +4,19 @@ icon: lucide/layers
 
 # Architecture
 
-tldrq is a Next.js App Router application backed by Supabase, deployed on Vercel. Server components read data;
-client components handle interaction and write through a small JSON API. Postgres Row Level Security keeps every
-user's data their own. A separate Electron wrapper turns the deployed site into a macOS app.
+tldrq is a Next.js App Router application backed by Postgres, both running on Railway. Server components read data;
+client components handle interaction and write through a small JSON API. One query module keeps every user's data
+their own. A separate Electron wrapper turns the deployed site into a macOS app.
 
 ## Stack
 
 - **[Next.js](https://nextjs.org) 16** with the App Router, **React 19** and **TypeScript**.
 - **[Tailwind CSS](https://tailwindcss.com) 4**, through `@tailwindcss/postcss`, with a class-based dark variant.
-- **[Supabase](https://supabase.com)**: Postgres, Auth (GitHub and Google OAuth) and Row Level Security, used
-  through `@supabase/ssr` and `@supabase/supabase-js`.
+- **Postgres**, through **[Drizzle](https://orm.drizzle.team)** and `pg`.
+- **[Better Auth](https://better-auth.com)** for GitHub and Google sign-in, with sessions in the same database.
 - **[htmlparser2](https://github.com/fb55/htmlparser2)** to parse HTML when fetching bookmark metadata.
 - **ESLint 9** with `eslint-config-next`.
-- **[Vercel](https://vercel.com)** hosts the app; Supabase hosts the database and auth.
+- **[Railway](https://railway.com)** hosts the app and the database.
 - **[Electron](https://www.electronjs.org)** for the desktop app, in `electron/` with its own `package.json`
   (see [Desktop App Internals](desktop.md)).
 
@@ -32,8 +32,8 @@ The exact versions are the ones in `package.json`:
 src/
   app/
     (main)/            authenticated layout and the dashboard page
-    api/               JSON route handlers: bookmarks, collections, metadata, shared-views
-    auth/              OAuth callbacks and the desktop sign-in hand-off pages
+    api/               JSON route handlers: bookmarks, collections, metadata, shared-views, auth, health
+    auth/              the desktop sign-in hand-off
     login/             sign-in page
     share/[slug]/      public share page
     layout.tsx         root layout (fonts, theme script)
@@ -45,11 +45,17 @@ src/
     layout/            header, sign-out, theme toggle
     share-button.tsx   share dialog
   lib/
-    supabase/          server, browser and proxy Supabase clients
-    utils/             metadata, page-tags, priority, slack, slug, time, ui, fade-collapse
+    auth.ts            Better Auth configuration
+    auth-client.ts     the browser's sign-in client
+    session.ts         the signed-in user, for server code
+    db/                schema, connection and every query
+    utils/             metadata, page-tags, public-fetch, api, redirects, priority, slack, slug, time, ui, …
   types/database.ts    Collection, Bookmark, SharedView
-  proxy.ts             session refresh and sign-in redirect on every request
-supabase/              schema.sql, migrations/, drop_all.sql
+  proxy.ts             session check and sign-in redirect on every request
+drizzle/               database migrations
+scripts/               migrate.mjs, copy-from-supabase.ts
+tests/                 run by npm test
+.railway/              the Railway project's configuration
 electron/              macOS desktop wrapper
 website/               this documentation site
 ```
@@ -61,14 +67,15 @@ website/               this documentation site
 | `/` | Server page | The dashboard (`src/app/(main)/page.tsx`) |
 | `/login` | Page | Sign-in buttons |
 | `/share/[slug]` | Server page | A public share link |
-| `/auth/callback` | Route handler | Web OAuth callback |
-| `/auth/callback-desktop` | Route handler | Desktop OAuth callback |
+| `/api/auth/*` | Route handler | Better Auth, including the OAuth callbacks |
+| `/auth/callback-desktop` | Route handler | Sends a desktop sign-in back to the app |
 | `/auth/login-desktop` | Client page | Starts desktop sign-in in the system browser |
 | `/auth/desktop` | Client page | Finishes desktop sign-in inside the app |
 | `/api/bookmarks`, `/api/bookmarks/[id]` | Route handlers | Bookmark CRUD |
 | `/api/collections`, `/api/collections/[id]` | Route handlers | Collection CRUD |
 | `/api/metadata` | Route handler | Runs the metadata fetcher for a URL |
 | `/api/shared-views` | Route handler | Creates share links |
+| `/api/health` | Route handler | Railway's deployment health check |
 
 The JSON endpoints are documented in the [API Reference](api.md), and the auth routes in
 [Authentication](authentication.md).
@@ -77,10 +84,10 @@ The JSON endpoints are documented in the [API Reference](api.md), and the auth r
 
 Server components fetch data and pass it down as props:
 
-- `src/app/(main)/layout.tsx` is the auth guard: it calls `supabase.auth.getClaims()`, redirects to `/login` when
-  there's no user, and renders the header.
+- `src/app/(main)/layout.tsx` is the auth guard: it calls `getCurrentUser()`, redirects to `/login` when there's
+  no user, and renders the header.
 - `src/app/(main)/page.tsx` reads `collection`, `filter`, `priority`, `sort` and `search` from `searchParams`,
-  queries the `collections` and `bookmarks` tables, and renders the dashboard.
+  calls `listCollections` and `listBookmarks`, and renders the dashboard.
 - `src/app/share/[slug]/page.tsx` renders share links; `src/app/login/page.tsx` the sign-in page.
 - `src/components/bookmarks/bookmark-list.tsx` and `src/components/layout/header.tsx` render on the server too.
 
@@ -93,8 +100,8 @@ Everything interactive is a client component (`"use client"`): `url-input`, `boo
 
 ## Request lifecycle
 
-A page load passes through the proxy and the layout's guard before the page queries Supabase. A change made in the
-browser goes through an API route, then `router.refresh()` re-runs the server components so the page shows the new
+A page load passes through the proxy and the layout's guard before the page queries the database. A change made in
+the browser goes through an API route, then `router.refresh()` re-runs the server components so the page shows the new
 data.
 
 ``` mermaid
@@ -104,35 +111,34 @@ sequenceDiagram
     participant L as (main)/layout.tsx
     participant G as (main)/page.tsx
     participant A as /api route handler
-    participant S as Supabase
+    participant D as Postgres
     B->>P: GET /
-    P->>S: getUser() refreshes the session cookies
+    P->>D: look up the session
     P-->>B: redirect to /login if signed out
     P->>L: signed in
-    L->>L: getClaims() verifies the token
+    L->>D: getCurrentUser()
     L->>G: render
-    G->>S: select collections and bookmarks (RLS)
+    G->>D: select the user's collections and bookmarks
     G-->>B: HTML
     B->>A: fetch, e.g. PATCH /api/bookmarks/id
-    A->>S: getUser(), then update (RLS)
+    A->>D: getCurrentUser(), then update the user's row
     A-->>B: JSON
     B->>G: router.refresh()
-    G->>S: select again
+    G->>D: select again
     G-->>B: updated page
 ```
 
 ## Data access and security
 
-Every query runs as the signed-in user: the Supabase clients use the project's public anon key plus the user's
-session cookies, so Postgres Row Level Security limits each user to their own rows. Route handlers also filter by
-`user_id`, and anonymous visitors can read only what share links expose. Reads happen in server components; writes
-go through the route handlers under `src/app/api`.
+Every query on collections, bookmarks and share links is in `src/lib/db/queries.ts`, and takes the signed-in user's ID
+to limit it to their rows. Visitors who aren't signed in can read only what a share link exposes. Reads happen in
+server components; writes go through the route handlers under `src/app/api`.
 
-See [Database](database.md) for the tables and policies, and [Authentication](authentication.md) for sessions and
+See [Database](database.md#access-control) for the tables and these rules, and [Authentication](authentication.md) for sessions and
 sign-in.
 
 ## Where to go next
 
 - [Local Development](local-development.md): run it on your machine.
 - [Configuration](configuration.md): environment variables and config files.
-- [Deployment](deployment.md): Supabase, OAuth and Vercel.
+- [Deployment](deployment.md): Railway and OAuth.

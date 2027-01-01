@@ -1,4 +1,6 @@
-import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import { listBookmarks, listCollections } from "@/lib/db/queries";
+import { getCurrentUser } from "@/lib/session";
 import { UrlInput } from "@/components/bookmarks/url-input";
 import { CollectionTabs } from "@/components/collections/collection-tabs";
 import { FilterTabs } from "@/components/bookmarks/filter-tabs";
@@ -12,8 +14,6 @@ import { ShareButton } from "@/components/share-button";
 import { RefreshProvider } from "@/components/bookmarks/refresh-context";
 import { BookmarkListWrapper } from "@/components/bookmarks/bookmark-list-wrapper";
 import { SearchInput } from "@/components/bookmarks/search-input";
-import { PRIORITY_LEVELS } from "@/lib/utils/priority";
-import type { Bookmark, Collection } from "@/types/database";
 
 export default async function DashboardPage({
   searchParams,
@@ -21,72 +21,26 @@ export default async function DashboardPage({
   searchParams: Promise<{ collection?: string; filter?: string; priority?: string; sort?: string; search?: string }>;
 }) {
   const { collection, filter, priority, sort, search } = await searchParams;
-  const supabase = await createClient();
+  const user = await getCurrentUser();
 
-  const collectionsQuery = supabase
-    .from("collections")
-    .select("*")
-    .order("created_at", { ascending: true });
-
-  // Build bookmarks query
-  let query = supabase
-    .from("bookmarks")
-    .select("*");
-
-  if (collection === "uncategorized") {
-    query = query.is("collection_id", null);
-  } else if (collection) {
-    query = query.eq("collection_id", collection);
+  if (!user) {
+    redirect("/login");
   }
 
-  if (filter === "unread") {
-    query = query.eq("is_read", false);
-  } else if (filter === "read") {
-    query = query.eq("is_read", true);
-  }
-
-  if (priority && (PRIORITY_LEVELS as readonly string[]).includes(priority)) {
-    query = query.eq("priority", priority);
-  }
-
-  if (search) {
-    const term = `%${search}%`;
-    query = query.or(
-      `title.ilike.${term},description.ilike.${term},url.ilike.${term},site_name.ilike.${term}`
-    );
-  }
-
-  if (sort === "priority") {
-    query = query
-      .order("priority_order", { ascending: true })
-      .order("created_at", { ascending: false });
-  } else {
-    query = query.order("created_at", { ascending: false });
-  }
-
-  const [
-    { data: collections, error: collectionsError },
-    { data: bookmarks, error: bookmarksError },
-  ] = await Promise.all([collectionsQuery, query]);
-
-  // Without this, a failed read would look like an empty dashboard.
-  const loadError = collectionsError ?? bookmarksError;
-  if (loadError) {
-    throw new Error(`Failed to load dashboard: ${loadError.message}`);
-  }
-
-  const typedCollections = (collections || []) as Collection[];
-  const typedBookmarks = (bookmarks || []) as Bookmark[];
+  const [collections, bookmarks] = await Promise.all([
+    listCollections(user.id),
+    listBookmarks(user.id, { collection, filter, priority, sort, search }),
+  ]);
 
   // Find the active collection for the menu
   const activeCollection = collection && collection !== "uncategorized"
-    ? typedCollections.find((c) => c.id === collection)
+    ? collections.find((c) => c.id === collection)
     : null;
 
   return (
     <div className="space-y-6">
       {/* URL Input */}
-      <UrlInput collections={typedCollections} />
+      <UrlInput collections={collections} />
 
       {/* Collapsible filters */}
       <details open={!!(collection || filter || priority || sort || search)} className="group">
@@ -100,7 +54,7 @@ export default async function DashboardPage({
           <SearchInput />
           <div className="flex items-center gap-2">
             <div className="flex-1">
-              <CollectionTabs collections={typedCollections} />
+              <CollectionTabs collections={collections} />
             </div>
             {activeCollection && <CollectionMenu collection={activeCollection} />}
           </div>
@@ -112,12 +66,12 @@ export default async function DashboardPage({
       <RefreshProvider>
         <div className="flex items-center justify-between">
           <span className="text-xs text-gray-500 dark:text-gray-400">
-            {typedBookmarks.length} bookmark{typedBookmarks.length !== 1 ? "s" : ""}
+            {bookmarks.length} bookmark{bookmarks.length !== 1 ? "s" : ""}
           </span>
           <div className="flex items-center gap-1">
-            <DeleteAllButton ids={typedBookmarks.map((b) => b.id)} />
-            <ImportButton collections={typedCollections} />
-            <ExportButton urls={typedBookmarks.map((b) => b.url)} />
+            <DeleteAllButton ids={bookmarks.map((b) => b.id)} />
+            <ImportButton collections={collections} />
+            <ExportButton urls={bookmarks.map((b) => b.url)} />
             <ShareButton />
             <RefreshButton />
           </div>
@@ -125,7 +79,7 @@ export default async function DashboardPage({
 
         {/* Bookmark list */}
         <BookmarkListWrapper>
-          <BookmarkList bookmarks={typedBookmarks} collections={typedCollections} />
+          <BookmarkList bookmarks={bookmarks} collections={collections} />
         </BookmarkListWrapper>
       </RefreshProvider>
     </div>

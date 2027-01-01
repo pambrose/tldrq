@@ -9,6 +9,18 @@ jobs:
   verify:
     name: Lint and build
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -17,5 +29,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      # Supabase clients are constructed per request, so the build needs no secrets.
+      - run: npm test
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+      # Fails if src/lib/db/schema.ts changed without a migration
+      - run: npm run db:generate && git diff --exit-code drizzle && test -z "$(git status --porcelain drizzle)"
+      # The build opens no database connection. Better Auth only needs these to be set.
       - run: npm run build
+        env:
+          BETTER_AUTH_URL: http://localhost:3000
+          BETTER_AUTH_SECRET: placeholder-for-the-build-only-0000

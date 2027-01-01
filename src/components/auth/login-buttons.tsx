@@ -1,43 +1,29 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { authClient } from "@/lib/auth-client";
+
+const SIGN_IN_FAILED = "Authentication failed. Please try again.";
 
 export function LoginButtons() {
   const searchParams = useSearchParams();
-  const [error, setError] = useState<string | null>(null);
+  // A failed sign-in comes back to /login?error=…
+  const [error, setError] = useState<string | null>(searchParams.get("error") ? SIGN_IN_FAILED : null);
 
-  useEffect(() => {
-    // Check for error in URL search params (from auth callback redirect)
-    // and in hash fragment (from Supabase OAuth error redirect)
-    if (searchParams.get("error")) {
-      const hash = window.location.hash;
-      if (hash) {
-        const params = new URLSearchParams(hash.slice(1));
-        const description = params.get("error_description");
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- reading URL hash on mount
-        setError(description?.replace(/\+/g, " ") || "Authentication failed. Please try again.");
-      } else {
-        setError("Authentication failed. Please try again.");
-      }
-    }
-  }, [searchParams]);
-
-  const signInWith = (provider: "google" | "github") => {
+  const signInWith = async (provider: "google" | "github") => {
     setError(null);
     if (navigator.userAgent.includes("Electron")) {
-      // Open OAuth in the system browser so passkeys and PKCE cookies work
+      // Open OAuth in the system browser so passkeys and sign-in cookies work
       window.open(`${window.location.origin}/auth/login-desktop?provider=${provider}`);
       return;
     }
-    const supabase = createClient();
-    supabase.auth.signInWithOAuth({
+    const { error } = await authClient.signIn.social({
       provider,
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
-      },
+      callbackURL: "/",
+      errorCallbackURL: "/login?error=auth",
     });
+    if (error) setError(SIGN_IN_FAILED);
   };
 
   return (

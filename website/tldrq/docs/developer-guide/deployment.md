@@ -4,75 +4,64 @@ icon: lucide/rocket
 
 # Deployment
 
-tldrq runs on three services: **Supabase** holds the data and handles sign-in, **Vercel** runs the Next.js app,
-and **GitHub Pages** serves this documentation. Setting up a new deployment takes five steps.
+tldrq runs as one [Railway](https://railway.com) project with two services: **web**, the Next.js app, and
+**Postgres**. They talk over Railway's private network, and the database has no public address. **GitHub Pages**
+serves this documentation.
 
-## 1. Supabase project
+`.railway/railway.ts` describes the project:
 
-1. Create a project at [supabase.com](https://supabase.com).
-2. Open its SQL editor and run `supabase/schema.sql` (see [Database](database.md)).
-3. From the project's API settings, copy the **project URL** and the **anon public key**. They become
-   `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-
-!!! warning
-    `schema.sql` drops the application's tables and function before creating them. Never run it against a
-    database whose data you want to keep.
-
-## 2. OAuth providers
-
-The sign-in page offers exactly two providers, GitHub and Google. Enable both in Supabase's Auth providers. Each
-needs an OAuth app at the provider whose callback is Supabase's, not tldrq's:
-
-```text
-https://<project-ref>.supabase.co/auth/v1/callback
+```ts title=".railway/railway.ts"
+--8<-- ".railway/railway.ts"
 ```
+
+## 1. OAuth apps
+
+The sign-in page offers GitHub and Google. Each needs an OAuth app that returns to tldrq:
 
 === "Google"
 
     1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials), create an OAuth client ID
        for a web application.
-    2. Add `https://<project-ref>.supabase.co/auth/v1/callback` as an authorized redirect URI.
-    3. Paste the client ID and secret into Supabase's Google provider, and enable it.
+    2. Add `https://tldrq.com/api/auth/callback/google` as an authorized redirect URI.
 
 === "GitHub"
 
     1. In [GitHub Developer Settings](https://github.com/settings/developers), create an OAuth App.
-    2. Set its authorization callback URL to `https://<project-ref>.supabase.co/auth/v1/callback`.
-    3. Paste the client ID and secret into Supabase's GitHub provider, and enable it.
+    2. Set its authorization callback URL to `https://tldrq.com/api/auth/callback/github`.
 
-## 3. URL configuration
+## 2. Railway project
 
-In Supabase's Auth URL configuration:
+With the [Railway CLI](https://docs.railway.com/cli), from the repository root:
 
-- **Site URL**: the production URL, `https://tldrq.com`.
-- **Redirect URLs**: every address sign-in may return to. Sign-in returns to the origin it started from, so list
-  each one:
+```bash
+railway init --name tldrq
+railway config plan     # shows what would change
+railway config apply
+```
 
-    ```text
-    https://tldrq.com/auth/callback
-    https://tldrq.com/auth/callback-desktop
-    http://localhost:3000/auth/callback
-    ```
+Then, in Railway's dashboard:
 
-    The second is for the desktop app, the third for local development. Add any preview deployment's origin you
-    want to sign in on too. See [Authentication](authentication.md#supabase-redirect-urls).
+1. Set the web service's variables (see [Configuration](configuration.md#environment-variables)). `DATABASE_URL` is
+   already set, as a reference to the Postgres service.
+2. Turn on **Wait for CI** for the web service, so a commit deploys only after its checks pass.
+3. Set a backup schedule for Postgres.
+4. Add the domain's DNS records that Railway shows: an `ALIAS` (or flattened `CNAME`) record for `tldrq.com`, and
+   the `TXT` record that proves you own it. Without the `TXT` record the site returns 404.
 
-## 4. Vercel
+From then on, Railway deploys each commit to `master`. Each deployment:
 
-1. Import the GitHub repository into [Vercel](https://vercel.com) as a Next.js project.
-2. Add the environment variables, for both the Production and Preview environments:
-    - `NEXT_PUBLIC_SUPABASE_URL`
-    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-    - `SLACK_WEBHOOK_URL` (optional; see [Configuration](configuration.md#slack-sign-in-notifications))
-3. Deploy, then add the custom domain.
+1. builds the app;
+2. runs `npm run db:migrate`, which applies new [migrations](database.md#migrations). If it fails, the deployment
+   stops;
+3. starts the new version and waits for `/api/health` to answer 200, which means it can reach the database;
+4. switches traffic to it.
 
-From then on, Vercel deploys `master` to production and builds a preview deployment for every pull request. Its
-checks, "Vercel" and "Vercel Preview Comments", are required before merging to `master`
-(see [Branch protection](ci-releases.md#branch-protection)).
+Pull requests don't get a preview deployment.
 
-Next.js inlines the `NEXT_PUBLIC_` variables at build time, so redeploy after changing them.
+To change the project's setup, edit `.railway/railway.ts` and run `railway config plan` and `railway config apply`
+again. Variables marked `preserve()` keep the values set in the dashboard.
 
-## 5. Verify
+## 3. Verify
 
 Work through this checklist after a new deployment, or after changing auth or environment settings:
 

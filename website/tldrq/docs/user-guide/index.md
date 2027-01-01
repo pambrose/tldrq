@@ -15,8 +15,7 @@ shared links: a [share link](sharing.md) opens without an account.
 The sign-in page has two buttons, **Sign in with GitHub** and **Sign in with Google**. There's no password to
 create: tldrq signs you in with your GitHub or Google account, and you come back to your dashboard when you're done.
 
-If sign-in fails, you return to the sign-in page with the message "Authentication failed. Please try again.", or
-with the error your provider reported.
+If sign-in fails, you return to the sign-in page with the message "Authentication failed. Please try again."
 
 ## Your first sign-in
 

@@ -70,8 +70,8 @@ The **[User Guide](user-guide/index.md)** is for people using tldrq.com and the 
 finding, sharing, importing and exporting bookmarks.
 
 The **[Developer Guide](developer-guide/index.md)** is for people who run, deploy or change tldrq: the Next.js app,
-its Supabase database and sign-in, the metadata fetcher, the API, the Electron wrapper, and how CI, releases and
-deployment on Vercel work.
+its Postgres database and sign-in, the metadata fetcher, the API, the Electron wrapper, and how CI, releases and
+deployment on Railway work.
 
 The source is on [GitHub](https://github.com/pambrose/tldrq). Every release is described in the
 [Changelog](https://github.com/pambrose/tldrq/blob/master/CHANGELOG.md) and on the

@@ -7,32 +7,36 @@ icon: lucide/terminal
 ## Prerequisites
 
 - **Node 26** and npm. That's the version CI builds with (`.github/workflows/ci.yml`).
-- A **Supabase project** with GitHub and/or Google sign-in enabled. [Deployment](deployment.md) walks through
-  creating one and setting up the providers.
+- **Postgres**. The commands below run it in [Docker](https://www.docker.com).
+- A **GitHub or Google OAuth app** that returns to `http://localhost:3000`, to sign in. Use one made for development,
+  not production's.
 - **[uv](https://docs.astral.sh/uv/)**, if you want to build this documentation site.
 
-## Set up Supabase
+## Set up the database and sign-in
 
-Run `supabase/schema.sql` in the project's SQL editor to create the tables, policies and function (see
-[Database](database.md)).
+Start a database:
 
-!!! warning
-    `schema.sql` starts by dropping the application's tables and function, so running it on a database that
-    already has data deletes that data.
+```bash
+docker run -d --name tldrq-db -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=tldrq postgres:18-alpine
+```
 
-Then add `http://localhost:3000/auth/callback` to the project's redirect URLs (Supabase's Auth URL configuration).
-Sign-in sends the user back to the current origin's `/auth/callback` (`src/components/auth/login-buttons.tsx`), so
-Supabase has to allow the local origin too.
+Register `http://localhost:3000/api/auth/callback/github` or `http://localhost:3000/api/auth/callback/google` as the
+callback URL of your OAuth app. [Deployment](deployment.md#1-oauth-apps) says where.
 
 ## Environment
 
 Create `.env.local` in the repository root (it's gitignored, like every `.env*` file):
 
 ```bash
-NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/tldrq
+BETTER_AUTH_URL=http://localhost:3000
+BETTER_AUTH_SECRET=   # openssl rand -base64 32
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
 # Optional: Slack incoming webhook for sign-in notices
-SLACK_WEBHOOK_URL=https://hooks.slack.com/services/...
+SLACK_WEBHOOK_URL=
 ```
 
 [Configuration](configuration.md#environment-variables) describes each variable.
@@ -41,6 +45,7 @@ SLACK_WEBHOOK_URL=https://hooks.slack.com/services/...
 
 ```bash
 npm install
+npm run db:migrate
 npm run dev
 ```
 
@@ -55,9 +60,25 @@ Open <http://localhost:3000>; you're sent to the sign-in page. CI installs with 
 | `npm run build` | `next build` | Production build, including the TypeScript type-check |
 | `npm start` | `next start` | Serves the production build |
 | `npm run lint` | `eslint` | Lints the project |
+| `npm test` | `node --test`, with `tsx` | Runs the [tests](#tests) |
+| `npm run db:generate` | `drizzle-kit generate` | Writes a migration for changes to the schema |
+| `npm run db:migrate` | `scripts/migrate.mjs` | Applies new migrations to `DATABASE_URL` |
 
-There's no test suite. `npm run build` needs no secrets, because the Supabase clients are only created when a
-request comes in; CI builds without any.
+`npm run build` opens no database connection. Without `BETTER_AUTH_URL` and `BETTER_AUTH_SECRET` it prints errors
+from Better Auth but still succeeds; CI sets placeholders.
+
+## Tests
+
+`tests/` uses Node's built-in test runner. The tests cover what keeps users' data apart, sign-in, redirects, private
+addresses, and copying data from Supabase. They need a Postgres server where they can create databases, and each test
+file makes its own and drops it:
+
+```bash
+docker run --rm -d -p 127.0.0.1:54329:5432 -e POSTGRES_PASSWORD=postgres postgres:18-alpine
+npm test
+```
+
+To use another server, set `TEST_DATABASE_URL`.
 
 ## Linting
 
@@ -79,8 +100,7 @@ npm start
 ```
 
 The app loads production, `https://tldrq.com` (`SITE_URL` in `electron/main.js`), not your dev server. To try it
-against local code, change `SITE_URL` temporarily and add that origin's `/auth/callback-desktop` to Supabase's
-redirect URLs. See [Desktop App Internals](desktop.md).
+against local code, change `SITE_URL` temporarily. See [Desktop App Internals](desktop.md).
 
 ## The docs site
 
@@ -99,7 +119,7 @@ The `Makefile` at the repository root wraps the commands; `make help` lists its 
 
 To run the commands by hand, run them from `website/tldrq`: files that pages include are found relative to it.
 
-Pages include repository files, such as `supabase/schema.sql`, `package.json` and the workflows, instead of copying
+Pages include repository files, such as `src/lib/db/schema.ts`, `package.json` and the workflows, instead of copying
 them, so the docs can't drift from them. Any build fails if an included file is missing. Each included
 file must also be listed in the path filters of `.github/workflows/docs.yml`, so that changing it rebuilds the
 site; see [CI, Dependencies & Releases](ci-releases.md#documentation-workflow).

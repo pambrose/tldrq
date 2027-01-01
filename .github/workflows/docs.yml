@@ -1,13 +1,14 @@
 name: Documentation
 on:
     # Pull requests build the site, so a broken link, a missing page or a missing snippet fails a check before it
-    # merges. Pushes to master build and deploy, so docs.tldrq.com follows the app, which Vercel deploys from master.
+    # merges. Pushes to master build and deploy, so docs.tldrq.com follows the app, which Railway deploys from master.
     # Both run only when something the site is built from changes: its own files, and every repository file a page
     # includes with pymdownx.snippets. Add a file here when a page starts including it.
     pull_request:
         paths:
             - "website/**"
-            - "supabase/schema.sql"
+            - "src/lib/db/schema.ts"
+            - ".railway/railway.ts"
             - "package.json"
             - "electron/package.json"
             - ".github/dependabot.yml"
@@ -18,7 +19,8 @@ on:
             - master
         paths:
             - "website/**"
-            - "supabase/schema.sql"
+            - "src/lib/db/schema.ts"
+            - ".railway/railway.ts"
             - "package.json"
             - "electron/package.json"
             - ".github/dependabot.yml"

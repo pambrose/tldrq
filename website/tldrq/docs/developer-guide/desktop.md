@@ -36,9 +36,6 @@ header button, header a, header input, header select, header [role="button"] {
 
 ### Navigation and new windows
 
-- **`will-navigate`**: a navigation to any URL containing `supabase.co/auth` is cancelled. If it has a `provider`
-  parameter, the app opens `SITE_URL/auth/login-desktop?provider=…&port=…` in the default browser instead; if the
-  URL can't be parsed, it opens the URL itself there.
 - **`setWindowOpenHandler`**: a `/auth/login-desktop` URL gets `&port=` and the auth server's port appended if it
   has none, and opens in the default browser. Any other URL that doesn't start with `SITE_URL` (bookmarks, the
   GitHub link) also opens in the default browser with `shell.openExternal`. Both are denied inside the app. URLs on
@@ -48,7 +45,7 @@ header button, header a, header input, header select, header [role="button"] {
 
 `startAuthServer()` creates an `http` server listening on `127.0.0.1`, on port 0 so the OS picks a free one, once
 per launch. On `/auth/callback` it replies with a small dark page reading "Sign-in successful! You can close this
-tab." and, when both `access_token` and `refresh_token` are present, loads
+tab." and, when both `access_token` (a single-use token) and `refresh_token` (unused) are present, loads
 `SITE_URL/auth/desktop?access_token=…&refresh_token=…` in the main window and focuses it. Every other path gets a
 404. The whole flow is in [Authentication](authentication.md#desktop-sign-in).
 

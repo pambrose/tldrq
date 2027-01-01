@@ -6,22 +6,22 @@ icon: lucide/settings
 
 ## Environment variables
 
-These are the only environment variables the code reads:
+These are the only environment variables the code reads. All of them stay on the server:
 
-| Variable | Required | Read by | Purpose |
-|---|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Yes | `src/lib/supabase/server.ts`, `client.ts`, `middleware.ts` | The Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | The same three files | The project's anon (public) key |
-| `SLACK_WEBHOOK_URL` | No | `src/lib/utils/slack.ts` | A Slack incoming webhook for [sign-in notifications](#slack-sign-in-notifications) |
-
-Next.js inlines `NEXT_PUBLIC_` values into the browser bundle when it builds, so set them before building and
-redeploy after changing them. The anon key is meant to be public: Row Level Security, not the key, protects the
-data (see [Database](database.md#row-level-security)).
+| Variable | Required | Purpose |
+|---|---|---|
+| `DATABASE_URL` | Yes | The Postgres connection string |
+| `BETTER_AUTH_URL` | Yes | The site's own address, such as `https://tldrq.com`. Redirects and OAuth callbacks use it |
+| `BETTER_AUTH_SECRET` | Yes | Signs session cookies and encrypts stored tokens. Make one with `openssl rand -base64 32`; changing it signs everyone out |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | For GitHub sign-in | The GitHub OAuth app |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | For Google sign-in | The Google OAuth client |
+| `SLACK_WEBHOOK_URL` | No | A Slack incoming webhook for [sign-in notifications](#slack-sign-in-notifications) |
+| `TEST_DATABASE_URL` | No | The Postgres server `npm test` uses (see [Local Development](local-development.md#tests)) |
 
 ## Slack sign-in notifications
 
-When `SLACK_WEBHOOK_URL` is set, every successful sign-in, through `/auth/callback` (web) or
-`/auth/callback-desktop` (desktop), posts a message to it:
+When `SLACK_WEBHOOK_URL` is set, every successful sign-in, on the web or in the desktop app, posts
+a message to it:
 
 ```json
 {"text": "👋 Ada Lovelace just logged in via Github - Thu Oct 16 2026 11:42:07"}
@@ -32,7 +32,7 @@ When `SLACK_WEBHOOK_URL` is set, every successful sign-in, through `/auth/callba
 - The date is the server's local time, without the time zone.
 
 The request times out after 5 seconds. Failures are logged with `console.error` and never stop a sign-in, but
-the callbacks wait for the request, so a slow webhook can delay sign-in by up to 5 seconds. When the
+sign-in waits for the request, so a slow webhook can delay sign-in by up to 5 seconds. When the
 variable isn't set, nothing is sent.
 
 ## Project configuration files
@@ -41,6 +41,8 @@ variable isn't set, nothing is sent.
 |---|---|
 | `next.config.ts` | Nothing yet: tldrq runs on Next.js defaults |
 | `tsconfig.json` | Compiler options and the path alias `@/*` → `./src/*` |
+| `drizzle.config.ts` | Where the schema and migrations are (see [Database](database.md#migrations)) |
+| `.railway/railway.ts` | The Railway project (see [Deployment](deployment.md)) |
 | `eslint.config.mjs` | ESLint rules (see [Local Development](local-development.md#linting)) |
 | `postcss.config.mjs` | The `@tailwindcss/postcss` plugin |
 | `src/app/globals.css` | The Tailwind import and the class-based `dark` variant |

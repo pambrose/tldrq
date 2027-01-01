@@ -1,34 +1,31 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { authClient } from "@/lib/auth-client";
 import { parseLoopbackPort } from "@/lib/utils/redirects";
 
 function LoginDesktopContent() {
   const searchParams = useSearchParams();
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    const provider = searchParams.get("provider") as "google" | "github" | null;
+    const provider = searchParams.get("provider");
     const port = parseLoopbackPort(searchParams.get("port"));
-    if (provider && port) {
-      const supabase = createClient();
-      // Clear any stale session/PKCE state before starting fresh OAuth. Local scope only:
-      // the default global scope would also revoke the user's sessions on other devices.
-      supabase.auth.signOut({ scope: "local" }).finally(() => {
-        supabase.auth.signInWithOAuth({
+    if ((provider === "google" || provider === "github") && port) {
+      authClient.signIn
+        .social({
           provider,
-          options: {
-            redirectTo: `${window.location.origin}/auth/callback-desktop?port=${port}`,
-          },
-        });
-      });
+          callbackURL: `/auth/callback-desktop?port=${port}`,
+          errorCallbackURL: "/login?error=auth",
+        })
+        .then(({ error }) => setFailed(!!error));
     }
   }, [searchParams]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-950 text-gray-300">
-      <p>Redirecting to sign in...</p>
+      <p>{failed ? "Sign-in couldn’t start. Please try again from the app." : "Redirecting to sign in..."}</p>
     </div>
   );
 }

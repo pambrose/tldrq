@@ -55,7 +55,7 @@ component `src/app/error.tsx` shows a **Try again** button, so a failure doesn't
 The URL is the single source of filter state. `FilterTabs` and `CollectionTabs` copy `useSearchParams()`, set or
 delete one key, and call `router.push("/?" + params)`. `SearchInput` waits 300 ms after the last keystroke before
 pushing, and re-syncs its text from the URL when the user goes back or forward. Each push re-renders the server
-page, which reads `searchParams` and queries Supabase with those filters (the parameters are listed in the User
+page, which reads `searchParams` and queries the database with those filters (the parameters are listed in the User
 Guide's [URL parameters](../user-guide/finding.md#url-parameters)).
 
 ## Mutations and refresh

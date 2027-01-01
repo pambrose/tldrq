@@ -5,8 +5,8 @@
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-38B2AC?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
-[![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
-[![Deployed on Vercel](https://img.shields.io/badge/Deployed-Vercel-black?logo=vercel)](https://vercel.com)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
+[![Deployed on Railway](https://img.shields.io/badge/Deployed-Railway-0B0D0E?logo=railway)](https://railway.com)
 
 Save, organize, and track your reading with a clean, minimal web app.
 
@@ -37,46 +37,27 @@ make docs-serve
 - **Dark/light mode** — toggle with localStorage persistence, dark mode by default
 - **Public sharing** — share collections via public URL or share filtered views with custom titles
 - **Export** — download displayed URLs as a text file
-- **OAuth login** — Google and GitHub authentication via Supabase
+- **OAuth login** — Google and GitHub authentication
 
 ## Tech Stack
 
 - **Framework**: [Next.js 16](https://nextjs.org) (App Router, Turbopack)
-- **Database & Auth**: [Supabase](https://supabase.com) (PostgreSQL, Row Level Security, OAuth)
+- **Database**: PostgreSQL with [Drizzle](https://orm.drizzle.team)
+- **Sign-in**: [Better Auth](https://better-auth.com) (GitHub and Google)
 - **Styling**: [Tailwind CSS v4](https://tailwindcss.com)
 - **Metadata**: [htmlparser2](https://github.com/fb55/htmlparser2) for OG tag parsing
 - **Desktop**: [Electron](https://www.electronjs.org) (macOS app)
-- **Deployment**: [Vercel](https://vercel.com)
+- **Deployment**: [Railway](https://railway.com)
 
 ## Getting Started
 
-### Prerequisites
-
-- Node.js 18+
-- A [Supabase](https://supabase.com) project
-
-### Environment Variables
-
-Create a `.env.local` file:
-
-```
-NEXT_PUBLIC_SUPABASE_URL=your-supabase-url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
-```
-
-### Database Setup
-
-Run the schema migration against your Supabase project:
-
-```bash
-# Apply full schema (drops and recreates all tables)
-psql -f supabase/schema.sql
-```
-
-### Development
+You need Node.js 26, a PostgreSQL database, and a GitHub or Google OAuth app.
+[Local Development](https://docs.tldrq.com/developer-guide/local-development/) has the full steps, including what goes
+in `.env.local`. Then:
 
 ```bash
 npm install
+npm run db:migrate
 npm run dev
 ```
 
@@ -89,56 +70,10 @@ npm run build
 npm start
 ```
 
-## Deploying to Vercel
+## Deploying
 
-### 1. Set Up Supabase
-
-1. Go to [supabase.com](https://supabase.com) and create a new project
-2. In the SQL Editor, paste and run the contents of `supabase/schema.sql`
-3. Copy your **Project URL** and **anon public key** from Settings → API
-
-### 2. Configure OAuth Providers
-
-In the Supabase dashboard under Authentication → Providers:
-
-**Google:**
-
-1. Enable the Google provider
-2. Create OAuth credentials in [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
-3. Set the authorized redirect URI to: `https://<your-supabase-project>.supabase.co/auth/v1/callback`
-4. Paste the Client ID and Client Secret into Supabase
-
-**GitHub:**
-
-1. Enable the GitHub provider
-2. Create an OAuth App in [GitHub Developer Settings](https://github.com/settings/developers)
-3. Set the authorization callback URL to: `https://<your-supabase-project>.supabase.co/auth/v1/callback`
-4. Paste the Client ID and Client Secret into Supabase
-
-### 3. Deploy to Vercel
-
-1. Push the repo to GitHub
-2. Go to [vercel.com](https://vercel.com) → Add New Project → Import the repo
-3. Add environment variables:
-    - `NEXT_PUBLIC_SUPABASE_URL` → your Supabase project URL
-    - `NEXT_PUBLIC_SUPABASE_ANON_KEY` → your Supabase anon key
-4. Deploy
-
-### 4. Update Supabase Redirect URLs
-
-Once you have your Vercel production URL (e.g. `https://reading-list-abc.vercel.app`):
-
-1. In Supabase → Authentication → URL Configuration:
-    - Set **Site URL** to your Vercel production URL
-    - Add `https://your-app.vercel.app/auth/callback` to **Redirect URLs**
-2. If you also want local dev to keep working, add `http://localhost:3000/auth/callback` to Redirect URLs as well
-
-### 5. Verify
-
-1. Visit your Vercel URL — you should be redirected to `/login`
-2. Sign in with Google or GitHub
-3. Save a bookmark, verify OG metadata appears
-4. Create a collection, toggle it public, open the share URL in an incognito window
+The app and its database run in one [Railway](https://railway.com) project, described by `.railway/railway.ts`.
+[Deployment](https://docs.tldrq.com/developer-guide/deployment/) covers the setup.
 
 ## Desktop App (macOS)
 
@@ -161,10 +96,6 @@ cd electron
 npm start
 ```
 
-### Supabase Setup
-
-Add `https://your-domain.com/auth/callback-desktop` to **Supabase → Authentication → URL Configuration → Redirect URLs**.
-
 ## Project Structure
 
 ```
@@ -172,7 +103,7 @@ src/
   app/
     (main)/          # Authenticated layout + dashboard
     api/             # REST endpoints (bookmarks, collections, metadata)
-    auth/            # OAuth callback
+    auth/            # Desktop sign-in hand-off
     login/           # Login page
     share/[slug]/    # Public shared collections and filtered views
   components/
@@ -181,12 +112,14 @@ src/
     collections/     # Tabs, menu
     layout/          # Header, sign-out, theme toggle
   lib/
-    supabase/        # Client/server/middleware helpers
+    db/              # Schema, connection, and every query
+    auth.ts          # Better Auth configuration
     utils/           # Metadata fetching, time formatting, priority config
   types/             # TypeScript interfaces
-supabase/
-  schema.sql         # Combined database schema
-  migrations/        # Individual migration files
+drizzle/             # Database migrations
+scripts/             # Migration and data copy scripts
+tests/               # Run by npm test
+.railway/            # Railway project configuration
 electron/
   main.js            # Electron main process
   package.json       # Electron dependencies and build config

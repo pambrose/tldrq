@@ -1,5 +1,6 @@
 import { DomUtils, parseDocument } from "htmlparser2";
 import { readPage, readPageTags } from "@/lib/utils/page-tags";
+import { publicFetch } from "@/lib/utils/public-fetch";
 import { resolveImageUrl } from "@/lib/utils/ui";
 
 export interface OGMetadata {
@@ -160,11 +161,11 @@ function getYouTubeVideoId(url: string): string | null {
 }
 
 /** Fetch with a 5-second abort timeout */
-async function fetchWithTimeout(url: string, init?: RequestInit): Promise<Response> {
+async function fetchWithTimeout(url: string, init?: { headers?: Record<string, string> }): Promise<Response> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    return await publicFetch(url, { ...init, signal: controller.signal });
   } finally {
     clearTimeout(timeout);
   }

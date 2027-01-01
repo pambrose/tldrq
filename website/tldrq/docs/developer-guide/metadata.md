@@ -110,10 +110,17 @@ arrived, so tags past that point aren't found. `readPageTags` scans the tags in 
 [htmlparser2](https://github.com/fb55/htmlparser2) and never builds a document tree, because the cost of a tree can
 grow much faster than the page does. Keep it that way when changing it: don't load a scraped page into a DOM.
 
+## Private addresses
+
+Users choose the URLs, and the server shares a private network with the database. So every request here goes through
+`publicFetch` (`src/lib/utils/public-fetch.ts`), which refuses to connect to private, loopback and other internal
+addresses. It checks the address at each connection, which covers redirects and hostnames that resolve to a private
+address. Use it, not `fetch`, for any URL that comes from a user.
+
 ## Timeouts and failures
 
 `fetchWithTimeout` aborts a request whose response hasn't started arriving within 5000 ms (5 seconds). The timer is
-cleared as soon as `fetch` resolves with the headers, so it doesn't cover the body. A scraped page then gets up to
+cleared as soon as `publicFetch` resolves with the headers, so it doesn't cover the body. A scraped page then gets up to
 5 more seconds in `readPage`; reading an API or oEmbed response has no limit. These are per request: a GitHub lookup
 that fails and falls back to scraping can wait about 15 seconds, while X and Reddit make their two requests in parallel.
 

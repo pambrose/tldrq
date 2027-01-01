@@ -10,14 +10,15 @@ app's own pages, but they're plain JSON over HTTP and easy to call from a signed
 ## Conventions
 
 - **JSON in and out.** Request bodies are JSON; so are responses.
-- **Cookie authentication.** The Supabase session cookie identifies the user. There are no API keys or tokens.
+- **Cookie authentication.** The session cookie identifies the user. There are no API keys or tokens.
 - **Signed-out requests** are redirected by the [proxy](authentication.md#the-proxy) to `/login`
   (`NextResponse.redirect`, HTTP 307) before reaching a handler. A handler that runs without a user returns
   `401 {"error": "Unauthorized"}`.
-- **Errors** are `{ "error": "message" }`. Database errors come back as `500` with Supabase's message. If Supabase
-  Auth can't be reached, the proxy answers `503` with a `Retry-After` header before a handler runs.
-- **Scoping.** Every query is limited to the signed-in user, by Row Level Security and by an explicit
-  `.eq("user_id", user.id)`.
+- **Errors** are `{ "error": "message" }`. Anything unexpected is logged and comes back as `500` "Something went
+  wrong". If the database can't be reached, the proxy answers `503` with a `Retry-After` header before a handler
+  runs.
+- **Scoping.** Every query is limited to the signed-in user (see [Access control](database.md#access-control)). A
+  `collection_id` that isn't one of the user's collections is refused with `400` "Collection not found".
 
 ## Bookmarks
 
@@ -32,7 +33,7 @@ Lists the user's bookmarks, newest first.
 | `priority` | `urgent`, `high`, `normal` or `low`; other values are ignored |
 
 Returns `200` with an array of bookmark rows. There are no search or sort parameters: the dashboard queries
-Supabase directly from its server component.
+the database directly from its server component.
 
 ### `POST /api/bookmarks`
 
@@ -73,7 +74,7 @@ Returns `200` with the updated row.
 |---|---|
 | `400` | "Invalid priority value" |
 | `400` | "No valid fields to update" |
-| `500` | The ID isn't one of the user's bookmarks (the update's `.single()` finds no row) |
+| `404` | "Bookmark not found": the ID isn't one of the user's bookmarks |
 
 ### `DELETE /api/bookmarks/{id}`
 
@@ -97,8 +98,8 @@ Creates a collection from `{ "name": string }`; the name is trimmed. Returns `20
 | `name` | string | Trimmed |
 | `is_public` | boolean | `true` makes the collection public and gives it a new 8-character `share_slug`; `false` sets `share_slug` to null |
 
-Returns `200` with the updated row, or `500` for an ID that isn't one of the user's collections. Public collections
-are the legacy way of sharing; see [Database](database.md#making-a-collection-public).
+Returns `200` with the updated row, `400` "No valid fields to update", or `404` "Collection not found" for an ID that
+isn't one of the user's collections. Public collections are the legacy way of sharing; see [Database](database.md#making-a-collection-public).
 
 ### `DELETE /api/collections/{id}`
 
@@ -110,7 +111,8 @@ and its share links are deleted with it (the foreign key cascades).
 ### `GET /api/metadata`
 
 Runs the [metadata fetcher](metadata.md) on `?url=` and returns `200` with the `OGMetadata` JSON, or `400`
-"URL is required". There's no other validation of the URL. The UI doesn't call it; it's for trying the fetcher.
+"URL is required". Private and internal addresses are
+never fetched (see [Metadata Fetching](metadata.md#private-addresses)). The UI doesn't call it; it's for trying the fetcher.
 
 ## Shared views
 
@@ -143,5 +145,10 @@ await (await fetch("/api/metadata?url=" + encodeURIComponent("https://github.com
 The browser sends the session cookie with the request. To use `curl` instead, copy the session cookies from the
 browser.
 
-The other server routes aren't JSON endpoints: `/auth/callback` and `/auth/callback-desktop` are described in
-[Authentication](authentication.md), and `/share/[slug]` in [Database](database.md#get_shared_bookmarks).
+## Other routes
+
+- `/api/auth/*` is Better Auth's own API, and `/auth/callback-desktop` is part of desktop sign-in. Both are described
+  in [Authentication](authentication.md).
+- `GET /api/health` returns `200 {"status": "ok"}` when the app can reach its database, and `503` when it can't.
+  Railway checks it before sending traffic to a new deployment. It needs no sign-in.
+- `/share/[slug]` is a page, described in [Database](database.md#share-page-lookups).

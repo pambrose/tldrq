@@ -4,15 +4,16 @@
 
 ## Overview
 
-A bookmark manager built with Next.js 16 (App Router), Supabase (PostgreSQL + Auth), and Tailwind CSS v4. Users authenticate via Google or GitHub OAuth, save URLs with auto-fetched metadata, organize into collections, set priorities, and track read status.
+A bookmark manager built with Next.js 16 (App Router), PostgreSQL, Better Auth, and Tailwind CSS v4. Users authenticate via Google or GitHub OAuth, save URLs with auto-fetched metadata, organize into collections, set priorities, and track read status.
 
 ## Architecture
 
 - **Next.js 16 App Router** with server components for data fetching and client components for interactivity
-- **Supabase** for PostgreSQL database, Row Level Security, and OAuth authentication
+- **PostgreSQL** through Drizzle, with every query on user data in `src/lib/db/queries.ts`, limited to the signed-in user
+- **Better Auth** for GitHub and Google OAuth, with sessions in the same database
 - **Tailwind CSS v4** with class-based dark mode (`@custom-variant dark`)
-- **Cheerio** for server-side HTML parsing (OG metadata extraction)
-- **Deployed on Vercel**
+- **htmlparser2** for server-side HTML parsing (OG metadata extraction)
+- **Deployed on Railway**, app and database in one project
 
 ## Key Files
 
@@ -21,17 +22,17 @@ A bookmark manager built with Next.js 16 (App Router), Supabase (PostgreSQL + Au
 - `src/app/layout.tsx` — Root layout with inline theme script for flash-free dark mode
 - `src/app/api/bookmarks/route.ts` — CRUD for bookmarks, auto-assigns YouTube/Vimeo/TikTok/Twitter URLs to collections
 - `src/app/api/collections/route.ts` — CRUD for collections
-- `src/app/auth/callback/route.ts` — OAuth callback, creates default collections (Videos, Tweets)
+- `src/lib/auth.ts` — Sign-in configuration, creates default collections (Videos, Tweets, Articles, Repos)
 - `src/lib/utils/metadata.ts` — Fetches OG metadata; oEmbed for YouTube, Twitter/X, Vimeo, TikTok, Spotify, Reddit, SoundCloud, Flickr, SlideShare; OG scraping for Instagram
 - `src/lib/utils/priority.ts` — Priority levels config (urgent, high, normal, low)
 - `src/components/bookmarks/bookmark-card.tsx` — Main bookmark display with menus for move/priority/delete
 - `src/components/layout/theme-toggle.tsx` — Dark/light mode toggle with localStorage persistence
 - `src/types/database.ts` — TypeScript interfaces for Bookmark and Collection
-- `supabase/schema.sql` — Combined database schema (tables, RLS policies, functions)
+- `src/lib/db/schema.ts` — Database schema; migrations are in `drizzle/`
 
 ## Data Model
 
-Three tables with Row Level Security:
+Three tables, plus Better Auth's user, session, account and verification:
 
 - **collections**: id, user_id, name, is_public, share_slug, created_at
 - **bookmarks**: id, user_id, collection_id, url, title, description, image_url, site_name, repo_stars, repo_forks, repo_language, is_read, priority, priority_order (computed), created_at
@@ -39,7 +40,7 @@ Three tables with Row Level Security:
 
 ## Features
 
-- OAuth login (Google, GitHub) via Supabase Auth
+- OAuth login (Google, GitHub)
 - Auto-fetched metadata (title, description, thumbnail) for saved URLs
 - oEmbed support for: YouTube, Twitter/X, Vimeo, TikTok, Spotify, Reddit, SoundCloud, Flickr, SlideShare
 - Instagram: enhanced OG scraping (no public oEmbed)
@@ -56,8 +57,12 @@ Three tables with Row Level Security:
 ## Environment Variables
 
 ```
-NEXT_PUBLIC_SUPABASE_URL
-NEXT_PUBLIC_SUPABASE_ANON_KEY
+DATABASE_URL
+BETTER_AUTH_URL
+BETTER_AUTH_SECRET
+GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET
+GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+SLACK_WEBHOOK_URL  # optional
 ```
 
 ## Commands
@@ -67,4 +72,5 @@ npm run dev    # Development server
 npm run build  # Production build
 npm start      # Start production server
 npm run lint   # ESLint
+npm test       # Tests; needs a PostgreSQL server
 ```
