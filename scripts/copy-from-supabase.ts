@@ -1,11 +1,17 @@
 // Copies users, sign-in accounts, collections, bookmarks and share links from Supabase into
 // the app's own database, keeping every ID. Supabase is only read.
 //
-//   SUPABASE_DATABASE_URL=… DATABASE_URL=… npx tsx scripts/copy-from-supabase.ts [--replace]
+//   SUPABASE_DATABASE_URL=… SUPABASE_CA_CERT=prod-ca-2021.crt DATABASE_URL=… \
+//     npx tsx scripts/copy-from-supabase.ts [--replace]
+//
+// SUPABASE_CA_CERT is the certificate file from the Supabase dashboard's database settings.
+// Supabase signs its database certificates itself, so they can't be verified without it.
+// DATABASE_URL should be a local tunnel, from `railway connect Postgres --tunnel-only`.
 //
 // The target must already be migrated. --replace deletes everything in it first, including
 // sessions, so everyone has to sign in again.
 
+import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import pg from "pg";
 
@@ -129,6 +135,12 @@ export async function copyFromSupabase(
   }
 }
 
+function readCaCert(): string {
+  const path = process.env.SUPABASE_CA_CERT;
+  if (!path) throw new Error("SUPABASE_CA_CERT is not set");
+  return readFileSync(path, "utf8");
+}
+
 function connect(name: string): pg.Client {
   const value = process.env[name];
   if (!value) throw new Error(`${name} is not set`);
@@ -137,9 +149,7 @@ function connect(name: string): pg.Client {
   url.searchParams.delete("sslmode");
   return new pg.Client({
     connectionString: url.href,
-    // Supabase signs its database certificates itself, so the connection is encrypted but
-    // the certificate isn't checked.
-    ssl: local ? false : { rejectUnauthorized: false },
+    ssl: local ? false : { ca: readCaCert() },
     connectionTimeoutMillis: 15000,
   });
 }
