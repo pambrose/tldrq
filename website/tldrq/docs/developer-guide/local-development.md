@@ -7,18 +7,13 @@ icon: lucide/terminal
 ## Prerequisites
 
 - **Node 26** and npm. That's the version CI builds with (`.github/workflows/ci.yml`).
-- **Postgres**. The commands below run it in [Docker](https://www.docker.com).
+- **[Docker](https://www.docker.com)**, which the `make` commands below use to run Postgres. Or
+  [use your own Postgres](#your-own-postgres).
 - A **GitHub or Google OAuth app** that returns to `http://localhost:3000`, to sign in. Use one made for development,
   not production's.
 - **[uv](https://docs.astral.sh/uv/)**, if you want to build this documentation site.
 
-## Set up the database and sign-in
-
-Start a database:
-
-```bash
-docker run -d --name tldrq-db -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=tldrq postgres:18-alpine
-```
+## Set up sign-in
 
 Register `http://localhost:3000/api/auth/callback/github` or `http://localhost:3000/api/auth/callback/google` as the
 callback URL of your OAuth app. [Deployment](deployment.md#1-oauth-apps) says where.
@@ -45,14 +40,40 @@ SLACK_WEBHOOK_URL=
 
 ```bash
 npm install
-npm run db:migrate
-npm run dev
+make dev
 ```
+
+`make dev` starts the database, applies new migrations to it, and runs the app. The first time, it creates a Docker
+container named `tldrq-db`. The database keeps running after you stop the app; `make db-stop` stops it and keeps its
+data.
 
 Open <http://localhost:3000>; you're sent to the sign-in page. CI installs with `npm ci`, which uses
 `package-lock.json` exactly.
 
-## Scripts
+### Your own Postgres
+
+The `make` targets always use the Docker database, whatever `DATABASE_URL` says in `.env.local`. For another server,
+set `DATABASE_URL` there, then run `npm run db:migrate` and `npm run dev` instead of `make dev`.
+
+## Make targets
+
+Run these from the repository root. `make help` lists them all, including those for [the docs site](#the-docs-site).
+
+| Target | Does |
+|---|---|
+| `make dev` | Starts the database, applies new migrations, and runs the app |
+| `make test` | Starts the database and runs the [tests](#tests) |
+| `make check` | Runs the same checks as the [CI workflow](ci-releases.md#ci-workflow): lint, missing migrations, tests, build |
+| `make db-start` | Starts the database, creating it the first time |
+| `make db-stop` | Stops the database and keeps its data |
+| `make db-shell` | Opens `psql` in the database |
+| `make db-reset` | Asks first, then erases the database and creates it again, with empty tables |
+| `make electron-build` | Builds [the desktop app](desktop.md#running-and-building) |
+
+`make check` uses the packages you have installed, where CI starts with `npm ci`. If the schema changed without a
+migration, it writes one to `drizzle/` and stops, so you can review it.
+
+## npm scripts
 
 | Command | Runs | Does |
 |---|---|---|
@@ -70,15 +91,10 @@ from Better Auth but still succeeds; CI sets placeholders.
 ## Tests
 
 `tests/` uses Node's built-in test runner. The tests cover what keeps users' data apart, sign-in, redirects, private
-addresses, and copying data from Supabase. They need a Postgres server where they can create databases, and each test
-file makes its own and drops it:
+addresses, and copying data from Supabase. They need a Postgres server where they can create databases.
 
-```bash
-docker run --rm -d -p 127.0.0.1:54329:5432 -e POSTGRES_PASSWORD=postgres postgres:18-alpine
-npm test
-```
-
-To use another server, set `TEST_DATABASE_URL`.
+`make test` runs them on the Docker database's server. Each test file makes its own database and drops it, so your
+local data isn't touched. To use another server, set `TEST_DATABASE_URL` and run `npm test`.
 
 ## Linting
 
@@ -87,7 +103,8 @@ To use another server, set `TEST_DATABASE_URL`.
 - turns off `@next/next/no-img-element`, because bookmark thumbnails come from arbitrary domains that
   `next/image` would need a wildcard to allow;
 - allows `require` in `electron/**/*.js`, since the Electron main process is CommonJS;
-- ignores `website/**`, so the docs site's uv environment and build output aren't linted.
+- ignores `website/**`, so the docs site's uv environment and build output aren't linted, and `.worktrees/**`, so other
+  checkouts aren't either.
 
 So `npm run lint` covers `electron/main.js` too.
 
@@ -108,7 +125,7 @@ This site lives in `website/tldrq/`: `zensical.toml` and the pages in `docs/`. `
 Zensical 0.0.70 or later, `website/uv.lock` pins the exact version, and uv installs the Python version in
 `website/.python-version` by itself.
 
-The `Makefile` at the repository root wraps the commands; `make help` lists its targets:
+The `Makefile` at the repository root wraps the commands:
 
 | Target | Runs | Does |
 |---|---|---|

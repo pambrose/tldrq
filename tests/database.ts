@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import pg from "pg";
 
-// Needs a Postgres server it can create databases on. To start one:
+// Needs a Postgres server it can create databases on. `make test` provides one. For npm test, start one:
 //   docker run --rm -d -p 127.0.0.1:54329:5432 -e POSTGRES_PASSWORD=postgres postgres:18-alpine
 const SERVER = process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:54329/postgres";
 

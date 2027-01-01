@@ -28,10 +28,14 @@ Moves the app and its data to Railway. Everyone has to sign in again once.
 
 - Tests, run by `npm test` and in CI
 - `/api/health`, which Railway checks before sending traffic to a new deployment
+- `make dev`, `test` and `check`, and `make db-start`, `db-stop`, `db-shell` and `db-reset` for a local database
+  in Docker
+- `make electron-build`, which builds the desktop app
 
 ### Fixed
 
 - Share links open for people signed in to a different tldrq account, who used to get "not found"
+- Desktop app builds without an Apple certificate get a complete signature again
 
 ### Security
 

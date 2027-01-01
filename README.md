@@ -51,17 +51,17 @@ make docs-serve
 
 ## Getting Started
 
-You need Node.js 26, a PostgreSQL database, and a GitHub or Google OAuth app.
+You need Node.js 26, Docker (or your own PostgreSQL database), and a GitHub or Google OAuth app.
 [Local Development](https://docs.tldrq.com/developer-guide/local-development/) has the full steps, including what goes
 in `.env.local`. Then:
 
 ```bash
 npm install
-npm run db:migrate
-npm run dev
+make dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+`make dev` runs the app with a local database in Docker. Open [http://localhost:3000](http://localhost:3000).
+`make help` lists the other commands.
 
 ### Production Build
 
@@ -82,9 +82,7 @@ An Electron wrapper that loads tldrq.com with native macOS integration. OAuth op
 ### Build the `.dmg`
 
 ```bash
-cd electron
-npm install
-npm run build
+make electron-build
 ```
 
 The output is in `electron/dist/`. Open the `.dmg` and drag `tldrq.app` to Applications.
@@ -93,6 +91,7 @@ The output is in `electron/dist/`. Open the `.dmg` and drag `tldrq.app` to Appli
 
 ```bash
 cd electron
+npm install
 npm start
 ```
 
