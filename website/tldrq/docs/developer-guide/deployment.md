@@ -45,8 +45,9 @@ Then, in Railway's dashboard:
    already set, as a reference to the Postgres service.
 2. Turn on **Wait for CI** for the web service, so a commit deploys only after its checks pass.
 3. Set a backup schedule for Postgres.
-4. Add the domain's DNS records that Railway shows: an `ALIAS` (or flattened `CNAME`) record for `tldrq.com`, and
-   the `TXT` record that proves you own it. Without the `TXT` record the site returns 404.
+4. Add `tldrq.com` as a custom domain of the web service, then create the DNS records that Railway shows: an `ALIAS`
+   (or flattened `CNAME`) record for `tldrq.com`, and the `TXT` record that proves you own it. Without the `TXT`
+   record the site returns 404.
 
 From then on, Railway deploys each commit to `master`. Each deployment:
 

@@ -1,5 +1,6 @@
 // The tldrq project on Railway. Preview changes with `railway config plan`; they take effect
-// with `railway config apply`.
+// with `railway config apply`. The tldrq.com domain is added in the dashboard, because custom
+// domains can't be registered from this file.
 import { defineRailway, github, postgres, preserve, project, service } from "railway/iac";
 
 export default defineRailway(() => {
@@ -13,9 +14,10 @@ export default defineRailway(() => {
     start: "npm start",
     healthcheck: "/api/health",
     healthcheckTimeout: 60,
-    domains: ["tldrq.com"],
     env: {
       DATABASE_URL: db.env.DATABASE_URL,
+      // Install exactly what package-lock.json says. Railway's default is `npm install`.
+      RAILPACK_NODE_NPM_INSTALL: "npm ci",
       // Set in Railway's dashboard, and kept as they are
       BETTER_AUTH_URL: preserve(),
       BETTER_AUTH_SECRET: preserve(),
