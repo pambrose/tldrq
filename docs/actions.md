@@ -1,5 +1,9 @@
 ## tldrq.com Web App — Summary
 
+> **Status:** this is a record of how the first version was built, in March 2026. Since then the app has
+> moved from Supabase to its own PostgreSQL database on Railway, and much else has changed. For how it works
+> now, see the [developer guide](../website/tldrq/docs/developer-guide/index.md).
+
 ### Design
 
 A full-stack bookmark manager that lets authenticated users save URLs, preview them with Open Graph metadata (title,
